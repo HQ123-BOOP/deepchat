@@ -3,6 +3,10 @@
  *
  * 时间取浏览器本地时区（避免 UTC 跨日）；位置取设置里用户选择的地区，
  * 未设置时省略该项，不猜测 IP 归属。
+ *
+ * 身份与时间在会话起点定稿：时间用会话创建时刻，模型名取会话起点的模型。
+ * 之后日期、模型或联网开关的变化不改这里，由 providerContext 追加到提问上方的
+ * 通知告知模型，请求前缀因此保持稳定。
  */
 import {
   getBuiltinModels,
@@ -17,16 +21,18 @@ export type SystemPromptOptions = {
   /** pi-ai 提供商标识，用于查目录里的模型展示名 */
   provider: string
   model: string
+  /** 会话起点固定使用的模型名；缺省时按目录查当前模型 */
+  modelName?: string
   locale: Locale
   location: UserLocation | null
-  /** 便于测试注入；默认当前时刻 */
+  /** 会话起点时刻；提示词只在会话开始时定稿，之后的变化走上下文通知 */
   now?: Date
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
 /** 2026-11-16 Mon UTC+8 */
-const formatNow = (now: Date): string => {
+export const formatNow = (now: Date): string => {
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(now)
   const offset = -now.getTimezoneOffset()
@@ -37,7 +43,7 @@ const formatNow = (now: Date): string => {
 }
 
 /** 目录里的展示名；自定义模型回落到 id */
-const displayModelName = (provider: string, model: string): string => {
+export const displayModelName = (provider: string, model: string): string => {
   try {
     if (!(getBuiltinProviders() as readonly string[]).includes(provider)) {
       return model
@@ -74,12 +80,13 @@ const displayLocation = (location: UserLocation): string => {
 export const createSystemPrompt = ({
   provider,
   model,
+  modelName,
   locale,
   location,
   now = new Date(),
 }: SystemPromptOptions): string =>
   [
-    `You are ${displayModelName(provider, model)}.`,
+    `You are ${modelName ?? displayModelName(provider, model)}.`,
     `Now is ${formatNow(now)}.`,
     ...(location ? [`IP location ${displayLocation(location)}.`] : []),
     `Platform: ${isTauriShell() ? 'APP' : 'Web'}.`,

@@ -287,13 +287,29 @@ const createReader = (blocks: ReplyBlock[]) => {
   return { takeText, takeThinking }
 }
 
+/**
+ * 请求时的环境通知：独立成一段放在提问上方，不修改系统提示词。
+ * 按回复版本存的原文拼回，历史回放与当时发出的请求逐字一致。
+ */
+const withNotice = (notice: string | undefined, content: string): string => {
+  if (!notice) {
+    return content
+  }
+  const frame = `<system-reminder>\n${notice}\n</system-reminder>`
+  return content ? `${frame}\n\n${content}` : frame
+}
+
 const toRoundMessages = (
   user: UserMessage,
   reply: AssistantMessage,
   images?: ProviderImage[]
 ): ProviderMessage[] => {
   const messages: ProviderMessage[] = [
-    { role: 'user', content: user.content, ...(images?.length ? { images } : {}) },
+    {
+      role: 'user',
+      content: withNotice(reply.turnContext?.notice, user.content),
+      ...(images?.length ? { images } : {}),
+    },
   ]
   // 早期版本存过别的轨迹形状；没有可用步骤时按普通历史处理
   const steps = (reply.toolTrace ?? []).filter((step) => Array.isArray(step.toolCalls))
@@ -410,6 +426,8 @@ export type BuildContextOptions = {
   systemPrompt: string
   history: Message[]
   question: UserMessage
+  /** 本轮追加的环境通知（日期、模型、联网开关变化）；拼在提问上方 */
+  notice?: string
   budget: ContextBudget
   /** 本轮声明的工具，据此生成工具使用提示 */
   tools?: ToolSchema[]
@@ -479,6 +497,7 @@ export const buildProviderMessages = async ({
   systemPrompt,
   history,
   question,
+  notice,
   budget,
   tools,
   images,
@@ -542,7 +561,7 @@ export const buildProviderMessages = async ({
   const head = (messages: ProviderMessage[]): ProviderMessage[] => {
     messages.push({
       role: 'user',
-      content: [question.content, note].filter(Boolean).join('\n\n'),
+      content: [withNotice(notice, question.content), note].filter(Boolean).join('\n\n'),
       ...(images?.length ? { images } : {}),
     })
     return messages

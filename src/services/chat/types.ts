@@ -166,6 +166,22 @@ export type ToolTraceStep = {
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
+/**
+ * 本轮请求告知模型的环境快照与追加通知。
+ * 系统提示词在会话起点定稿，之后日期、模型与联网开关的变化都以通知的形式追加，
+ * 不修改提示词本身；通知按回答版本保存，回放时原样拼到提问上方。
+ */
+export type TurnContext = {
+  /** 追加到提问上方的通知文本；没有变化时省略 */
+  notice?: string
+  /** 请求时的本地日期 YYYY-MM-DD */
+  date: string
+  /** 请求时的模型展示名 */
+  model: string
+  /** 请求时联网开关是否打开 */
+  web: boolean
+}
+
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
@@ -174,10 +190,10 @@ export type AssistantMessage = MessageBranch & {
   model: string | null
   /** 请求时是否开启深度思考 */
   thinking?: boolean
-  /** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
+  /** 请求时的联网开关；联网工具始终声明，关闭时执行层按未知工具拒绝 */
   search?: boolean
-  /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
-  latestReminder?: string
+  /** 本轮请求的环境快照与追加通知；各回答版本独立保存，重新生成使用新日期 */
+  turnContext?: TurnContext
   status: ReplyStatus
   /** 可识别的内容块按接收顺序排列 */
   blocks: ReplyBlock[]
@@ -228,6 +244,8 @@ export type Session = {
   mode?: 'chat' | 'work'
   /** 历史字段：早期版本导入 DSH 后的会话 id，仅为兼容已保存的旧会话保留 */
   dshSessionId?: string
+  /** 会话起点的模型展示名；系统提示词固定使用它，之后切换模型只追加通知 */
+  startModel?: string
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
 }

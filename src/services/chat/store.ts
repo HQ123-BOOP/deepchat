@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
+import { formatDate } from '../../utils/format.js'
 import { createConfiguredPiProvider, modelAcceptsImages, resolveModelLimits } from '../providers/piAi.js'
 import type { ProviderImage } from '../providers/types.js'
 import {
@@ -13,7 +14,7 @@ import {
 import { runProviderReply } from './providerReply.js'
 import { buildProviderMessages, summarizeHistory, type AttachmentRef } from './providerContext.js'
 import { maybeGenerateTitle } from './autoTitle.js'
-import { createSystemPrompt } from './systemPrompt.js'
+import { createSystemPrompt, displayModelName, formatNow } from './systemPrompt.js'
 import { useUploads } from '../attachments.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -33,6 +34,7 @@ import {
   type Message,
   type Session,
   type SessionSummary,
+  type TurnContext,
   type UserMessage,
 } from './types.js'
 
@@ -243,8 +245,58 @@ export const bindChatPersistence = () => {
   }
 }
 
-/** 按当前开关创建回复：推理强度非 off 即开启思考，智能搜索控制 deepseek_web_search。 */
-const createReply = (): AssistantMessage => {
+/**
+ * 本轮需要追加的环境通知：与上一次告诉模型的状态比较，只有变化才写。
+ * 基线取这条提问之前最近一条带快照的回复；首轮回落到会话起点。
+ */
+const turnContextFor = (
+  session: Session,
+  branch: Message[],
+  now: number,
+  settings: ReturnType<typeof useSettings.getState>
+): TurnContext => {
+  const previous = [...branch]
+    .reverse()
+    .find(
+      (message): message is AssistantMessage =>
+        message.role === 'assistant' && message.turnContext !== undefined
+    )?.turnContext
+  const date = formatDate(new Date(now)) ?? ''
+  const model = displayModelName(settings.provider.piProvider, settings.provider.model)
+  // 联网工具始终声明，开关只决定执行层是否放行
+  const web = settings.search
+  const lines: string[] = []
+  if (date !== (previous?.date ?? formatDate(new Date(session.createdAt)) ?? date)) {
+    lines.push(`Time update: Now is ${formatNow(new Date(now))}.`)
+  }
+  if (model !== (previous?.model ?? model)) {
+    lines.push(`Model change: Now switched from ${previous?.model ?? model} to ${model}.`)
+  }
+  if (web !== (previous?.web ?? true)) {
+    const state = web ? 'available' : 'unavailable'
+    lines.push(`web_search is currently ${state}.`)
+    lines.push(`read_url is currently ${state}.`)
+  }
+  return {
+    ...(lines.length > 0 ? { notice: lines.join('\n') } : {}),
+    date,
+    model,
+    web,
+  }
+}
+
+/** 会话起点的模型名：首次请求时定稿，系统提示词之后固定使用它。 */
+const startModelFor = (session: Session, settings: ReturnType<typeof useSettings.getState>) => {
+  if (session.startModel) {
+    return session.startModel
+  }
+  const model = displayModelName(settings.provider.piProvider, settings.provider.model)
+  updateSession(session.id, (item) => (item.startModel ? item : { ...item, startModel: model }))
+  return model
+}
+
+/** 按当前开关创建回复：推理强度非 off 即开启思考，联网开关决定工具是否可用。 */
+const createReply = (turnContext: TurnContext): AssistantMessage => {
   const { reasoningEffort, search } = useSettings.getState()
   const thinking = reasoningEffort !== 'off'
   return {
@@ -254,6 +306,7 @@ const createReply = (): AssistantMessage => {
     model: useSettings.getState().provider.model,
     thinking,
     search,
+    turnContext,
     status: 'pending',
     blocks: [],
   }
@@ -695,7 +748,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     })),
     createdAt: now,
   }
-  const reply = createReply()
+  const reply = createReply(turnContextFor(current, history, now, useSettings.getState()))
   updateSession(sessionId, (session) => ({
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
     updatedAt: now,
@@ -744,7 +797,7 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     return
   }
   const history = path.slice(0, index - 1)
-  const reply = createReply()
+  const reply = createReply(turnContextFor(session, history, Date.now(), useSettings.getState()))
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, question.id, [reply]),
     updatedAt: Date.now(),
@@ -797,11 +850,14 @@ export const compactSession = async (sessionId: string): Promise<boolean> => {
     const compaction = await summarizeHistory({
       provider: createConfiguredPiProvider(),
       model: settings.provider.model,
+      // 与主请求使用同一份定稿提示词，摘要请求才能复用前缀缓存
       systemPrompt: createSystemPrompt({
         provider: settings.provider.piProvider,
         model: settings.provider.model,
+        modelName: startModelFor(session, settings),
         locale: settings.locale,
         location: settings.location,
+        now: new Date(session.createdAt),
       }),
       history: path,
       budget: { window: limits.window, maxOutput: limits.maxOutput },
@@ -857,13 +913,14 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     files: previous.files,
     createdAt: Date.now(),
   }
-  const reply = createReply()
+  const history = path.slice(0, index)
+  const reply = createReply(turnContextFor(session, history, Date.now(), useSettings.getState()))
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, path[index - 1]?.id ?? null, [question, reply]),
     updatedAt: Date.now(),
   }))
   persist(sessionId)
-  void streamReply(sessionId, reply, { history: path.slice(0, index), question })
+  void streamReply(sessionId, reply, { history, question })
   return true
 }
 
@@ -1007,6 +1064,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   try {
     const settings = useSettings.getState()
     const provider = createConfiguredPiProvider()
+    // 系统提示词在会话起点定稿：时间取会话创建时刻，模型名取起点模型
+    const session = getSession(sessionId)
+    const startModel = session
+      ? startModelFor(session, settings)
+      : displayModelName(settings.provider.piProvider, settings.provider.model)
     // 刚发送的附件可能还在写库，先从待落盘缓存取原件，避免首轮图片丢失
     const pendingBlobs = new Map(
       (pendingFiles.get(sessionId) ?? []).map((file) => [file.id, file.blob])
@@ -1039,12 +1101,14 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       settings.provider.serviceApiKey.trim() ||
       settings.apiKey ||
       (settings.provider.piProvider === 'deepseek' ? settings.provider.apiKey.trim() : '')
-    // 身份、当前时间、位置、平台与语言；每次请求按本地时区重新生成
+    // 身份与时间在会话起点定稿；日期、模型、联网开关的变化作为通知追加在提问上方
     const systemPrompt = createSystemPrompt({
       provider: settings.provider.piProvider,
       model: settings.provider.model,
+      modelName: startModel,
       locale: settings.locale,
       location: settings.location,
+      now: new Date(session?.createdAt ?? Date.now()),
     })
     // 历史轮次里的图片同样内联，续聊时模型仍能看到之前的图
     const loadHistoryImage = acceptsImages
@@ -1081,6 +1145,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       systemPrompt,
       history: request.history,
       question: request.question,
+      notice: initial.turnContext?.notice,
       budget: { window: limits.window, maxOutput: limits.maxOutput },
       tools: toolSchemas,
       images,
