@@ -86,6 +86,8 @@ export type AgentOptions = {
   loadFileText?: (id: string) => Promise<ParsedAttachment | undefined>
   /** 本地 id → 文件名 */
   fileNames?: Record<string, string>
+  /** 联网开关：关闭时 web_search / read_url 按未知工具拒绝 */
+  webEnabled?: boolean
   signal?: AbortSignal
   temperature?: number
   reasoningEffort?: ReasoningEffort
@@ -194,6 +196,7 @@ export async function* runAgent(
           saveFileText: options.saveFileText,
           loadFileText: options.loadFileText,
           fileNames: options.fileNames,
+          webEnabled: options.webEnabled,
           signal: options.signal,
         })
         content = result.content

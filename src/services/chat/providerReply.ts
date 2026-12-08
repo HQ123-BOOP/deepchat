@@ -40,6 +40,8 @@ export type ProviderReplyOptions = {
   loadFileText?: (id: string) => Promise<ParsedAttachment | undefined>
   /** 本地 id → 文件名 */
   fileNames?: Record<string, string>
+  /** 联网开关：关闭时 web_search / read_url 按未知工具拒绝 */
+  webEnabled?: boolean
   /** 初始回复（store 已插好空回复） */
   reply: AssistantMessage
   signal?: AbortSignal
@@ -243,6 +245,7 @@ export const runProviderReply = async (options: ProviderReplyOptions): Promise<A
       saveFileText: options.saveFileText,
       loadFileText: options.loadFileText,
       fileNames: options.fileNames,
+      webEnabled: options.webEnabled,
       signal: options.signal,
       reasoningEffort: options.reasoningEffort,
     })) {
@@ -396,7 +399,8 @@ export const runProviderReply = async (options: ProviderReplyOptions): Promise<A
       } else if (event.type === 'tool_result') {
         if (!event.ok) {
           const failure = event.failure
-          if (event.call.name === 'web_search') {
+          // 开关关闭时联网工具按未知工具处理：走通用错误行，不冒充「搜索暂不可用」
+          if (event.call.name === 'web_search' && failure?.code !== 'unknown_tool') {
             // 搜索失败沿用搜索块，视图据此显示「暂不可用」或「未搜索到内容」
             pushBlock({
               type: 'web_search_tool_result',

@@ -1029,9 +1029,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       settings.provider.piProvider === 'deepseek' ||
       settings.provider.piBaseUrl.includes('deepseek.com')
     const toolsEnabled = !(isDeepSeek && settings.reasoningEffort === 'off')
+    // 联网工具始终声明，开关只决定执行层是否放行：工具集合恒定，前缀缓存才不会被开关打断
     const toolSchemas = toolsEnabled
       ? [
-          ...(initial.search ? WEB_TOOL_SCHEMAS : []),
+          ...WEB_TOOL_SCHEMAS,
           ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
           // 文件工具只写应用内工作区，任何对话都可以用
           READ_TOOL_SCHEMA,
@@ -1122,6 +1123,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       model: settings.provider.model,
       messages,
       tools: toolSchemas,
+      webEnabled: settings.search,
       sessionId,
       toolApiKey: serviceApiKey,
       loadFile: db.loadFile,

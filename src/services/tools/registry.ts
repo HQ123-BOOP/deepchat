@@ -468,6 +468,11 @@ export type ToolContext = {
   loadFileText?: (id: string) => Promise<ParsedAttachment | undefined>
   /** 本地 id → 文件名，仅用于 OCR 的 multipart 字段名 */
   fileNames?: Record<string, string>
+  /**
+   * 联网开关：工具始终声明，关闭时按未知工具拒绝。
+   * 这样开开关不会改动请求里的工具集合，前缀缓存不受影响。
+   */
+  webEnabled?: boolean
   signal?: AbortSignal
 }
 
@@ -496,6 +501,9 @@ export const runTool = async (
   args: Record<string, unknown>,
   ctx: ToolContext
 ): Promise<ToolRunResult> => {
+  if ((name === 'web_search' || name === 'read_url') && ctx.webEnabled === false) {
+    throw new ToolFailure(name, 'unknown_tool', `Unknown tool: ${name}`)
+  }
   if (name === 'web_search') {
     const query = typeof args.query === 'string' ? args.query.trim() : ''
     if (!query) {
