@@ -1024,23 +1024,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     )
     const hasDocuments = refs.some((ref) => !ref.isImage)
     const needsOcr = refs.length > 0 && (hasDocuments || !acceptsImages)
-    // DeepSeek 非思考模式不接受 client tools；声明了会被服务端 400 拒绝
-    const isDeepSeek =
-      settings.provider.piProvider === 'deepseek' ||
-      settings.provider.piBaseUrl.includes('deepseek.com')
-    const toolsEnabled = !(isDeepSeek && settings.reasoningEffort === 'off')
     // 联网工具始终声明，开关只决定执行层是否放行：工具集合恒定，前缀缓存才不会被开关打断
-    const toolSchemas = toolsEnabled
-      ? [
-          ...WEB_TOOL_SCHEMAS,
-          ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
-          // 文件工具只写应用内工作区，任何对话都可以用
-          READ_TOOL_SCHEMA,
-          WRITE_TOOL_SCHEMA,
-          EDIT_TOOL_SCHEMA,
-          PRESENT_TOOL_SCHEMA,
-        ]
-      : []
+    const toolSchemas = [
+      ...WEB_TOOL_SCHEMAS,
+      ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
+      // 文件工具只写应用内工作区，任何对话都可以用
+      READ_TOOL_SCHEMA,
+      WRITE_TOOL_SCHEMA,
+      EDIT_TOOL_SCHEMA,
+      PRESENT_TOOL_SCHEMA,
+    ]
     // 工具只会调 DeepSeek 服务：优先独立配置的 Key，其次旧版 Key，DeepSeek 模型可复用模型 Key
     const serviceApiKey =
       settings.provider.serviceApiKey.trim() ||

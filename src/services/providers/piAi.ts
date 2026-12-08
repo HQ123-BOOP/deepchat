@@ -333,11 +333,8 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
     const effort = request.reasoningEffort ?? 'off'
     const enabled = effort !== 'off'
     const isDeepSeek = isDeepSeekConfig(config)
+    // 非思考模式同样支持 client tools（官方 Tool Calls 文档的非思考模式示例即 tools + thinking disabled）
     const context = toContext(request, config)
-    // DeepSeek 非思考模式不接受 client tools，带上 tools 会被服务端 400 拒绝
-    if (isDeepSeek && !enabled) {
-      delete context.tools
-    }
 
     let events: AsyncIterable<AssistantMessageEvent>
     try {
