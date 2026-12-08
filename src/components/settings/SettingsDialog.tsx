@@ -31,16 +31,19 @@ import { regionCodes, getRegionName, provinces } from '../../services/location.j
 import {
   INPUT_MODALITIES,
   isChineseBrowser,
+  isDeepSeekEndpoint,
   PI_APIS,
   setLocalePreference,
   setLocation,
   setProviderConfig,
+  setSafetyLevel,
   setThemePreference,
   setTtsVoice,
   setUpdateInterval,
   useSettings,
   type InputModality,
   type LocalePreference,
+  type SafetyLevel,
   type ThemePreference,
   type UpdateInterval,
 } from '../../services/settings.js'
@@ -130,6 +133,7 @@ const SettingsContent = () => {
             <>
               <ThemeSetting />
               <LocaleSetting />
+              <SafetySetting />
               <TtsVoiceSetting />
               <AsrModelSetting />
               <LocationSetting />
@@ -370,6 +374,105 @@ const LocaleSetting = () => {
         </Modal>
       ) : null}
     </>
+  )
+}
+
+const safetyOptions: { value: SafetyLevel; label: TranslationKey }[] = [
+  { value: 'high', label: 'settingsSafetyHigh' },
+  { value: 'low', label: 'settingsSafetyLow' },
+]
+
+/** 低档位确认按钮的冷却时间，避免误点 */
+const SAFETY_ACK_SECONDS = 5
+
+/**
+ * 内容安全审核档位：只有官方 DeepSeek 端点支持 safety_check。
+ * 其它提供商保持灰色且不下发该字段，切换低档位前必须确认风险。
+ */
+const SafetySetting = () => {
+  const t = useTranslate()
+  const level = useSettings((state) => state.safetyLevel)
+  const provider = useSettings((state) => state.provider)
+  const [confirming, setConfirming] = useState(false)
+  const supported = isDeepSeekEndpoint(provider.piProvider, provider.piBaseUrl)
+  return (
+    <>
+      <SettingCell
+        label={t('settingsSafety')}
+        description={supported ? undefined : t('settingsSafetyUnsupported')}
+        status={null}
+        action={
+          <Select
+            ariaLabel={t('settingsSafety')}
+            value={level}
+            disabled={!supported}
+            options={safetyOptions.map((option) => ({
+              value: option.value,
+              label: t(option.label),
+            }))}
+            onChange={(value) => {
+              if (value === level) {
+                return
+              }
+              if (value === 'low') {
+                setConfirming(true)
+                return
+              }
+              setSafetyLevel(value)
+            }}
+          />
+        }
+      />
+      {confirming ? (
+        <SafetyLowConfirm
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setSafetyLevel('low')
+            setConfirming(false)
+          }}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** 低档位风险确认：红色按钮倒计时结束后才可点击，取消保持原档位 */
+const SafetyLowConfirm = ({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void
+  onConfirm: () => void
+}) => {
+  const t = useTranslate()
+  const [remaining, setRemaining] = useState(SAFETY_ACK_SECONDS)
+  useEffect(() => {
+    if (remaining <= 0) {
+      return
+    }
+    const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [remaining])
+  return (
+    <Modal
+      title={t('settingsSafetyWarningTitle')}
+      className={styles.deleteConfirm}
+      onClose={onCancel}
+      footer={
+        <div className={styles.deleteActions}>
+          <Button variant="outlined" autoFocus onClick={onCancel}>
+            {t('cancel')}
+          </Button>
+          <Button variant="danger" disabled={remaining > 0} onClick={onConfirm}>
+            {remaining > 0
+              ? t('settingsSafetyAckCountdown', { seconds: remaining })
+              : t('settingsSafetyAck')}
+          </Button>
+        </div>
+      }
+    >
+      {t('settingsSafetyWarningBody')}
+    </Modal>
   )
 }
 

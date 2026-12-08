@@ -34,7 +34,7 @@ import {
   type ProviderMessage,
   type ProviderRequest,
 } from './types.js'
-import { useSettings } from '../settings.js'
+import { isDeepSeekEndpoint, useSettings } from '../settings.js'
 
 export type PiAiConfig = {
   /** pi-ai 的 provider 标识，用于自动适配各家兼容差异 */
@@ -130,7 +130,7 @@ const emptyUsage = (): AssistantMessage['usage'] => ({
 })
 
 const isDeepSeekConfig = (config: PiAiConfig): boolean =>
-  config.provider === 'deepseek' || resolvePiBaseUrl(config).includes('deepseek.com')
+  isDeepSeekEndpoint(config.provider, resolvePiBaseUrl(config))
 
 /**
  * 请求侧只认文本与图像：pi-ai 不支持音频/视频输入，
@@ -352,8 +352,9 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
           ...(config.api === 'anthropic-messages'
             ? { headers: { 'anthropic-dangerous-direct-browser-access': 'true' } }
             : {}),
-          // DeepSeek 扩展字段：内容安全等级（推理档位由 pi-ai 的 compat 分支处理）
-          ...(isDeepSeek && config.api === 'openai-completions'
+          // DeepSeek 扩展字段：内容安全等级（推理档位由 pi-ai 的 compat 分支处理）；
+          // 只有官方 DeepSeek 端点接受 safety_check，其它供应商不传
+          ...(isDeepSeek
             ? {
                 onPayload: (payload: unknown) => {
                   if (!payload || typeof payload !== 'object') {
@@ -361,7 +362,7 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
                   }
                   return {
                     ...(payload as Record<string, unknown>),
-                    safety_check: { level: 'high' },
+                    safety_check: { level: useSettings.getState().safetyLevel },
                   }
                 },
               }

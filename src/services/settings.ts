@@ -82,6 +82,9 @@ const readModalities = (value: unknown): InputModality[] | null => {
   return picked.includes('text') ? picked : ['text', ...picked]
 }
 
+/** 内容安全审核档位：只有官方 DeepSeek 端点支持 safety_check */
+export type SafetyLevel = 'high' | 'low'
+
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
@@ -93,6 +96,7 @@ type Settings = {
   ttsVoice: TtsVoice
   reasoningEffort: ReasoningEffort
   search: boolean
+  safetyLevel: SafetyLevel
   siderCollapsed: boolean
   updateInterval: UpdateInterval
 }
@@ -108,6 +112,7 @@ const KEYS = {
   reasoningEffort: 'chat-demo:reasoning-effort',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
+  safetyLevel: 'chat-demo:safety-level',
   siderCollapsed: 'chat-demo:sider-collapsed',
   updateInterval: 'chat-demo:update-interval',
 } as const
@@ -254,9 +259,14 @@ export const useSettings = create<Settings>(() => ({
   ttsVoice: initialTtsVoice(),
   reasoningEffort: initialReasoningEffort(),
   search: read(KEYS.search) === 'true',
+  safetyLevel: read(KEYS.safetyLevel) === 'low' ? 'low' : 'high',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   updateInterval: initialUpdateInterval(),
 }))
+
+/** 官方 DeepSeek 端点判定：safety_check 等扩展字段只对这类请求下发 */
+export const isDeepSeekEndpoint = (provider: string, baseUrl: string): boolean =>
+  provider === 'deepseek' || baseUrl.includes('deepseek.com')
 
 export const setLocalePreference = (localePreference: LocalePreference) => {
   write(KEYS.localePreference, localePreference)
@@ -310,6 +320,11 @@ export const setReasoningEffort = (reasoningEffort: ReasoningEffort) => {
 export const setSearch = (search: boolean) => {
   write(KEYS.search, String(search))
   useSettings.setState({ search })
+}
+
+export const setSafetyLevel = (safetyLevel: SafetyLevel) => {
+  write(KEYS.safetyLevel, safetyLevel)
+  useSettings.setState({ safetyLevel })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
