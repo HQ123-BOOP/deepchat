@@ -10,8 +10,9 @@ build/
 !.env.example
 tmp/
 
-# 构建时由 pnpm sbom 生成的依赖清单（关于界面使用）
+# 构建时生成的依赖清单与许可证原文（关于界面使用）
 sbom.json
+licenses.json
 
 # Tauri / Rust 构建产物
 src-tauri/target/

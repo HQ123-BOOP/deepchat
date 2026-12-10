@@ -6,15 +6,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm run sbom:generate && rspack serve -c rspack.config.ts",
-    "build": "pnpm run sbom:generate && cross-env NODE_ENV=production rspack build -c rspack.config.ts",
+    "dev": "pnpm run sbom:generate && pnpm run licenses:generate && rspack serve -c rspack.config.ts",
+    "build": "pnpm run sbom:generate && pnpm run licenses:generate && cross-env NODE_ENV=production rspack build -c rspack.config.ts",
     "type": "tsc -p tsconfig.json",
     "lint": "oxlint src rspack.config.ts",
     "format": "oxfmt --write .",
     "tauri": "tauri",
     "apk": "tauri android build --apk --debug",
     "desktop": "tauri build --debug --no-bundle",
-    "sbom:generate": "pnpm sbom --lockfile-only --sbom-format cyclonedx --out sbom.json"
+    "sbom:generate": "pnpm sbom --sbom-format cyclonedx --out sbom.json",
+    "licenses:generate": "node scripts/generate-licenses.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "^1.5.2",

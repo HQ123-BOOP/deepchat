@@ -167,6 +167,8 @@ export const zh = {
   aboutSbomLoading: '正在读取依赖清单…',
   aboutSbomEmpty: '依赖清单不可用',
   aboutSbomSummary: '共 {count} 个依赖',
+  aboutBack: '返回',
+  aboutLicenseMissing: '该组件未附带许可证原文',
   avatarMenuSettingsDialogThemeItemLabel: '主题',
   avatarMenuSettingsDialogThemeSelectLightOption: '浅色',
   avatarMenuSettingsDialogThemeSelectDarkOption: '深色',

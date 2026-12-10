@@ -1395,7 +1395,9 @@ const sbomEntries = (value: unknown): SbomEntry[] => {
       return []
     }
     const record = entry as Record<string, unknown>
-    const name = typeof record.name === 'string' ? record.name : ''
+    const shortName = typeof record.name === 'string' ? record.name : ''
+    const group = typeof record.group === 'string' ? record.group : ''
+    const name = shortName ? (group ? `${group}/${shortName}` : shortName) : ''
     if (!name) {
       return []
     }
@@ -1422,11 +1424,13 @@ const sbomEntries = (value: unknown): SbomEntry[] => {
   })
 }
 
-/** 开放源代码许可：构建时生成的 CycloneDX 清单，按组件列出 */
+/** 开放源代码许可：先列组件，点开看该组件的许可证原文 */
 const SbomModal = ({ onClose }: { onClose: () => void }) => {
   const t = useTranslate()
   const [entries, setEntries] = useState<SbomEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [detail, setDetail] = useState<SbomEntry | null>(null)
+  const [texts, setTexts] = useState<Record<string, { text?: string }> | null>(null)
   useEffect(() => {
     let cancelled = false
     fetch('./sbom.json')
@@ -1443,6 +1447,25 @@ const SbomModal = ({ onClose }: { onClose: () => void }) => {
           setFailed(true)
         }
       })
+    fetch('./licenses.json')
+      .then((response) =>
+        response.ok ? (response.json() as Promise<unknown>) : Promise.reject(new Error('missing'))
+      )
+      .then((data) => {
+        const components = (data as { components?: unknown } | null)?.components
+        if (!cancelled) {
+          setTexts(
+            typeof components === 'object' && components !== null
+              ? (components as Record<string, { text?: string }>)
+              : {}
+          )
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTexts({})
+        }
+      })
     return () => {
       cancelled = true
     }
@@ -1451,28 +1474,54 @@ const SbomModal = ({ onClose }: { onClose: () => void }) => {
     entries !== null && entries.length > 0
       ? t('aboutSbomSummary', { count: entries.length })
       : undefined
+  const detailText = detail ? texts?.[`${detail.name}@${detail.version}`]?.text : undefined
   return (
     <Modal
-      title={t('aboutOpenSource')}
+      title={detail ? `${detail.name}@${detail.version}` : t('aboutOpenSource')}
       closable
       className={styles.aboutModal}
       mainClassName={styles.aboutModalMain}
       onClose={onClose}
-      footer={summary ? <span className={styles.aboutModalMeta}>{summary}</span> : undefined}
+      footer={
+        detail ? (
+          <Button variant="outlined" size="m" onClick={() => setDetail(null)}>
+            {t('aboutBack')}
+          </Button>
+        ) : summary ? (
+          <span className={styles.aboutModalMeta}>{summary}</span>
+        ) : undefined
+      }
     >
-      {entries === null && !failed ? (
+      {detail ? (
+        <>
+          <div className={styles.aboutModalNote}>{detail.license}</div>
+          {detailText ? (
+            <pre className={styles.aboutLicenseText}>{detailText}</pre>
+          ) : texts === null ? (
+            <div className={styles.aboutModalNote}>{t('aboutSbomLoading')}</div>
+          ) : (
+            <div className={styles.aboutModalNote}>{t('aboutLicenseMissing')}</div>
+          )}
+        </>
+      ) : entries === null && !failed ? (
         <div className={styles.aboutModalNote}>{t('aboutSbomLoading')}</div>
       ) : failed || (entries?.length ?? 0) === 0 ? (
         <div className={styles.aboutModalNote}>{t('aboutSbomEmpty')}</div>
       ) : (
         <ul className={styles.aboutSbomList}>
           {entries?.map((entry, index) => (
-            <li key={`${entry.name}-${entry.version}-${index}`} className={styles.aboutSbomItem}>
-              <span className={styles.aboutSbomName}>
-                {entry.name}
-                {entry.version ? `@${entry.version}` : ''}
-              </span>
-              <span className={styles.aboutSbomLicense}>{entry.license}</span>
+            <li key={`${entry.name}-${entry.version}-${index}`}>
+              <button
+                type="button"
+                className={styles.aboutSbomRow}
+                onClick={() => setDetail(entry)}
+              >
+                <span className={styles.aboutSbomName}>
+                  {entry.name}
+                  {entry.version ? `@${entry.version}` : ''}
+                </span>
+                <span className={styles.aboutSbomLicense}>{entry.license}</span>
+              </button>
             </li>
           ))}
         </ul>

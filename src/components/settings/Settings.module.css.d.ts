@@ -69,7 +69,7 @@ declare const styles: {
   readonly "aboutModalNote": string;
   readonly "aboutModalMeta": string;
   readonly "aboutSbomList": string;
-  readonly "aboutSbomItem": string;
+  readonly "aboutSbomRow": string;
   readonly "aboutSbomName": string;
   readonly "aboutSbomLicense": string;
   readonly "aboutLicenseText": string;

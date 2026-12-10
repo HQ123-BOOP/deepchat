@@ -94,6 +94,7 @@ export const createConfig = ({
         { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
         // 先由 pnpm sbom 生成，缺失时构建会直接报错
         { from: path.resolve(root, 'sbom.json'), to: 'sbom.json', toType: 'file' },
+        { from: path.resolve(root, 'licenses.json'), to: 'licenses.json', toType: 'file' },
       ],
     }),
   ],

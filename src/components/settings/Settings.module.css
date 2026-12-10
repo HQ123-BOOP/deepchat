@@ -815,15 +815,26 @@
   list-style: none;
 }
 
-.aboutSbomItem {
+.aboutSbomRow {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 0;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 12px;
   line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--dsw-alias-brand-primary);
+  }
 }
 
 .aboutSbomName {

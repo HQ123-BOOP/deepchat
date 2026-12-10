@@ -172,6 +172,8 @@ export const en = {
   aboutSbomLoading: 'Loading the dependency list…',
   aboutSbomEmpty: 'Dependency list is unavailable',
   aboutSbomSummary: '{count} dependencies',
+  aboutBack: 'Back',
+  aboutLicenseMissing: 'No license text is bundled for this package',
   avatarMenuSettingsDialogThemeItemLabel: 'Theme',
   avatarMenuSettingsDialogThemeSelectLightOption: 'Light',
   avatarMenuSettingsDialogThemeSelectDarkOption: 'Dark',
