@@ -10,6 +10,9 @@ build/
 !.env.example
 tmp/
 
+# 构建时由 pnpm sbom 生成的依赖清单（关于界面使用）
+sbom.json
+
 # Tauri / Rust 构建产物
 src-tauri/target/
 # 原生 ASR 库由 CrispASR 单独构建，不进仓库（单个 .so 218 MB）

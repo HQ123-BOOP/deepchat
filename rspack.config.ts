@@ -72,6 +72,8 @@ export const createConfig = ({
       },
       { test: /\.(woff2?|ttf)$/, type: 'asset/resource' },
       { test: /\.svg$/, type: 'asset/resource' },
+      // 许可证原文按字符串打进包，关于界面直接展示
+      { test: /[\\/]LICENSE$/, type: 'asset/source' },
     ],
   },
   plugins: [
@@ -81,9 +83,18 @@ export const createConfig = ({
       scriptLoading: 'defer',
       meta: { 'application-version': version },
     }),
-    new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
+    new rspack.DefinePlugin({
+      __API_ORIGIN__: JSON.stringify(apiOrigin),
+      // 发布流水线注入；本地构建回落到 dev / 当前时间
+      __BUILD_HASH__: JSON.stringify(process.env.BUILD_HASH ?? 'dev'),
+      __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME ?? new Date().toISOString()),
+    }),
     new rspack.CopyRspackPlugin({
-      patterns: [{ from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' }],
+      patterns: [
+        { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
+        // 先由 pnpm sbom 生成，缺失时构建会直接报错
+        { from: path.resolve(root, 'sbom.json'), to: 'sbom.json', toType: 'file' },
+      ],
     }),
   ],
   performance: { hints: false },

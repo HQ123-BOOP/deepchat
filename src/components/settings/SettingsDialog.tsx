@@ -2,10 +2,12 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   IconCheckOutline16,
+  IconChevronRightOutline14,
   IconDarkOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
   IconFollowsystemOutline16,
+  IconInfoOutline16,
   IconLightOutline16,
   IconSettingsOutline16,
   IconThinkOutline16,
@@ -49,6 +51,9 @@ import {
 } from '../../services/settings.js'
 import { builtinProviders, getBuiltinModels, type BuiltinProvider } from '@earendil-works/pi-ai/providers/all'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
+import logoUrl from '../../assets/deepchat.svg'
+import licenseText from '../../../LICENSE'
+import { openExternal } from '../../services/nativeMedia.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { SearchSelect } from '../base/SearchSelect.js'
@@ -81,6 +86,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
   },
   { value: 'model', label: 'settingDialogAsideModelOptionLabel', icon: <IconThinkOutline16 /> },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
+  { value: 'about', label: 'settingDialogAsideAboutOptionLabel', icon: <IconInfoOutline16 /> },
 ]
 
 const SettingsContent = () => {
@@ -141,6 +147,8 @@ const SettingsContent = () => {
             </>
           ) : section === 'model' ? (
             <ProviderSetting />
+          ) : section === 'about' ? (
+            <AboutSection />
           ) : (
             <>
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
@@ -1358,6 +1366,166 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
           <RangeProgress progress={progress} />
         </Modal>
       ) : null}
+    </>
+  )
+}
+
+const REPO_URL = 'https://github.com/HQ123-BOOP/deepchat'
+const ISSUES_URL = `${REPO_URL}/issues`
+const PRIVACY_URL = `${REPO_URL}/blob/main/PRIVACY.md`
+
+/** 关于里的外链行：交给系统浏览器打开 */
+const AboutLink = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button type="button" className={styles.aboutRow} onClick={onClick}>
+    <span>{label}</span>
+    <IconChevronRightOutline14 />
+  </button>
+)
+
+type SbomEntry = { name: string; version: string; license: string }
+
+/** CycloneDX 组件压成展示用的名称/版本/许可证 */
+const sbomEntries = (value: unknown): SbomEntry[] => {
+  const components = (value as { components?: unknown } | null)?.components
+  if (!Array.isArray(components)) {
+    return []
+  }
+  return components.flatMap((entry): SbomEntry[] => {
+    if (typeof entry !== 'object' || entry === null) {
+      return []
+    }
+    const record = entry as Record<string, unknown>
+    const name = typeof record.name === 'string' ? record.name : ''
+    if (!name) {
+      return []
+    }
+    const licenses = Array.isArray(record.licenses) ? record.licenses : []
+    const ids = licenses.flatMap((item): string[] => {
+      if (typeof item !== 'object' || item === null) {
+        return []
+      }
+      const license = (item as Record<string, unknown>).license
+      if (typeof license === 'object' && license !== null) {
+        const { id, name: licenseName } = license as Record<string, unknown>
+        return typeof id === 'string' ? [id] : typeof licenseName === 'string' ? [licenseName] : []
+      }
+      const expression = (item as Record<string, unknown>).expression
+      return typeof expression === 'string' ? [expression] : []
+    })
+    return [
+      {
+        name,
+        version: typeof record.version === 'string' ? record.version : '',
+        license: ids.join(', ') || 'UNKNOWN',
+      },
+    ]
+  })
+}
+
+/** 开放源代码许可：构建时生成的 CycloneDX 清单，按组件列出 */
+const SbomModal = ({ onClose }: { onClose: () => void }) => {
+  const t = useTranslate()
+  const [entries, setEntries] = useState<SbomEntry[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    fetch('./sbom.json')
+      .then((response) =>
+        response.ok ? (response.json() as Promise<unknown>) : Promise.reject(new Error('missing'))
+      )
+      .then((data) => {
+        if (!cancelled) {
+          setEntries(sbomEntries(data))
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFailed(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const summary =
+    entries !== null && entries.length > 0
+      ? t('aboutSbomSummary', { count: entries.length })
+      : undefined
+  return (
+    <Modal
+      title={t('aboutOpenSource')}
+      closable
+      className={styles.aboutModal}
+      mainClassName={styles.aboutModalMain}
+      onClose={onClose}
+      footer={summary ? <span className={styles.aboutModalMeta}>{summary}</span> : undefined}
+    >
+      {entries === null && !failed ? (
+        <div className={styles.aboutModalNote}>{t('aboutSbomLoading')}</div>
+      ) : failed || (entries?.length ?? 0) === 0 ? (
+        <div className={styles.aboutModalNote}>{t('aboutSbomEmpty')}</div>
+      ) : (
+        <ul className={styles.aboutSbomList}>
+          {entries?.map((entry, index) => (
+            <li key={`${entry.name}-${entry.version}-${index}`} className={styles.aboutSbomItem}>
+              <span className={styles.aboutSbomName}>
+                {entry.name}
+                {entry.version ? `@${entry.version}` : ''}
+              </span>
+              <span className={styles.aboutSbomLicense}>{entry.license}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  )
+}
+
+/** 关于：品牌、版本、外链、许可证与构建信息 */
+const AboutSection = () => {
+  const t = useTranslate()
+  const [panel, setPanel] = useState<'license' | 'sbom' | null>(null)
+  const openUrl = (url: string) => {
+    if (!openExternal(url)) {
+      window.open(url, '_blank', 'noreferrer')
+    }
+  }
+  return (
+    <>
+      <div className={styles.about}>
+        <div className={styles.aboutHeader}>
+          <img className={styles.aboutLogo} src={logoUrl} alt="" />
+          <div className={styles.aboutName}>DeepChat</div>
+          <div className={styles.aboutVersion}>{t('aboutVersion', { version: appVersion() })}</div>
+        </div>
+        <div className={styles.aboutList}>
+          <AboutLink label={t('aboutRepository')} onClick={() => openUrl(REPO_URL)} />
+          <AboutLink label={t('aboutReportIssue')} onClick={() => openUrl(ISSUES_URL)} />
+          <AboutLink label={t('aboutLicense')} onClick={() => setPanel('license')} />
+          <AboutLink label={t('aboutOpenSource')} onClick={() => setPanel('sbom')} />
+          <AboutLink label={t('aboutPrivacy')} onClick={() => openUrl(PRIVACY_URL)} />
+        </div>
+        <div className={styles.aboutMeta}>
+          <span className={styles.aboutMetaLabel}>{t('aboutBuildHash')}</span>
+          <code className={styles.aboutMetaValue}>{__BUILD_HASH__}</code>
+        </div>
+        <div className={styles.aboutMeta}>
+          <span className={styles.aboutMetaLabel}>{t('aboutBuildTime')}</span>
+          <code className={styles.aboutMetaValue}>{__BUILD_TIME__}</code>
+        </div>
+      </div>
+      {panel === 'license' ? (
+        <Modal
+          title={t('aboutLicense')}
+          closable
+          className={styles.aboutModal}
+          mainClassName={styles.aboutModalMain}
+          onClose={() => setPanel(null)}
+        >
+          <pre className={styles.aboutLicenseText}>{licenseText}</pre>
+        </Modal>
+      ) : null}
+      {panel === 'sbom' ? <SbomModal onClose={() => setPanel(null)} /> : null}
     </>
   )
 }

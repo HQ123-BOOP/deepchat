@@ -90,6 +90,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Set build metadata
+        shell: bash
+        run: |
+          echo "BUILD_HASH=${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
       - name: Build desktop bundles
         run: pnpm tauri build
 
@@ -186,6 +192,12 @@ jobs:
           cp "$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -path '*/lib/clang/*/lib/linux/aarch64/libomp.so' | head -1)" "$jni/"
           cp "$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' | head -1)" "$jni/"
           ls -lh "$jni"
+
+      - name: Set build metadata
+        shell: bash
+        run: |
+          echo "BUILD_HASH=${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       - name: Build Android APK
         run: pnpm tauri android build --apk -t aarch64 --ci

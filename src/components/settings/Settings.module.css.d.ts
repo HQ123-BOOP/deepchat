@@ -54,6 +54,24 @@ declare const styles: {
   readonly "importConfirmMeta": string;
   readonly "deleteConfirm": string;
   readonly "deleteActions": string;
+  readonly "about": string;
+  readonly "aboutHeader": string;
+  readonly "aboutLogo": string;
+  readonly "aboutName": string;
+  readonly "aboutVersion": string;
+  readonly "aboutList": string;
+  readonly "aboutRow": string;
+  readonly "aboutMeta": string;
+  readonly "aboutMetaValue": string;
+  readonly "aboutModal": string;
+  readonly "aboutModalMain": string;
+  readonly "aboutModalNote": string;
+  readonly "aboutModalMeta": string;
+  readonly "aboutSbomList": string;
+  readonly "aboutSbomItem": string;
+  readonly "aboutSbomName": string;
+  readonly "aboutSbomLicense": string;
+  readonly "aboutLicenseText": string;
 };
 export = styles;
 
