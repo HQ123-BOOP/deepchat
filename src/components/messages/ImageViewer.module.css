@@ -10,6 +10,8 @@
   background-color: rgb(0 0 0 / 82%);
   animation: overlayIn 160ms ease-out both;
   cursor: zoom-out;
+  /* 手势由查看器自己处理，禁止浏览器缩放整页 */
+  touch-action: none;
 
   &.closing {
     animation: overlayOut 160ms ease-in both;
@@ -26,8 +28,10 @@
   box-shadow: 0 12px 48px rgb(0 0 0 / 40%);
   cursor: default;
   animation: imageIn 180ms ease-out both;
-  /* 保留触控缩放能力，避免被当成拖拽手势 */
-  touch-action: pinch-zoom;
+  /* 缩放由查看器处理，避免浏览器把整页放大 */
+  touch-action: none;
+  transform-origin: center;
+  will-change: transform;
 
   .closing & {
     animation: imageOut 160ms ease-in both;
@@ -80,27 +84,24 @@
   }
 }
 
+/* 只做透明度淡入淡出：transform 留给手势缩放使用 */
 @keyframes imageIn {
   from {
     opacity: 0;
-    transform: scale(0.96);
   }
 
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
 @keyframes imageOut {
   from {
     opacity: 1;
-    transform: none;
   }
 
   to {
     opacity: 0;
-    transform: scale(0.96);
   }
 }
 

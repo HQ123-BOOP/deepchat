@@ -63,9 +63,28 @@
   }
 }
 
+/* 缩略图整体是预览按钮：点击放大，删除交给右上角的 × */
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
 .uploading {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background-color: rgba(0, 0, 0, 0.3);
 
   &::after {
@@ -161,6 +180,13 @@
   opacity: 1;
   color: var(--dsw-alias-label-primary-foreground);
   background-color: var(--dsw-alias-state-error-primary);
+}
+
+/* 触摸端没有 hover，删除按钮常显 */
+@media (hover: none) {
+  .remove {
+    opacity: 1;
+  }
 }
 
 .textareaWrapper {
