@@ -28,7 +28,6 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { AttachmentSheet } from './AttachmentSheet.js'
-import { ContextMeter } from './ContextMeter.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { ReasoningMenu } from './ReasoningMenu.js'
 import { useVoiceInput } from './useVoiceInput.js'
@@ -263,7 +262,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <span className={styles.toggleLabel}>{t('search')}</span>
             </button>
           </Tooltip>
-          <ContextMeter sessionId={sessionId} />
         </div>
         <div className={styles.right}>
           <VoiceButton

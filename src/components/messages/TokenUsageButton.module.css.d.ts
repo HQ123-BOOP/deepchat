@@ -17,5 +17,8 @@ declare const styles: {
   readonly "dotSystem": string;
   readonly "dotTools": string;
   readonly "dotMessages": string;
+  readonly "backdrop": string;
+  readonly "sheet": string;
+  readonly "handle": string;
 };
 export = styles;

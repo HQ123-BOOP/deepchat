@@ -103,7 +103,6 @@ export const en = {
   compactionRunning: 'Compacting context…',
   compactionCompleted: 'Compacted {items} history items (~{tokens} tokens)',
   contextUsed: 'Context used: {percent}',
-  contextUsageTitle: 'Context usage',
   previewImage: 'View image',
   tokenUsageTitle: 'Token usage',
   tokenCacheHit: 'Cache hits',

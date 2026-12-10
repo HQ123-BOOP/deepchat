@@ -98,7 +98,6 @@ export const zh = {
   compactionRunning: '正在压缩…',
   compactionCompleted: '已压缩 {items} 条历史记录（约 {tokens} tokens）',
   contextUsed: '上下文已用 {percent}',
-  contextUsageTitle: '上下文用量',
   previewImage: '查看图片',
   tokenUsageTitle: 'Token 用量',
   tokenCacheHit: '缓存命中',

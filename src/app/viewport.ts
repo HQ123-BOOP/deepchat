@@ -34,6 +34,26 @@ const preventPageScroll = (event: TouchEvent) => {
   event.preventDefault()
 }
 
+/** 禁用页面双指缩放：部分 WebView 会忽略 viewport 的 user-scalable=no */
+export const usePreventPageZoom = (enabled: boolean) => {
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    const prevent = (event: TouchEvent) => {
+      if (event.touches.length > 1) {
+        event.preventDefault()
+      }
+    }
+    document.addEventListener('touchstart', prevent, { passive: false })
+    document.addEventListener('touchmove', prevent, { passive: false })
+    return () => {
+      document.removeEventListener('touchstart', prevent)
+      document.removeEventListener('touchmove', prevent)
+    }
+  }, [enabled])
+}
+
 /** 阻止移动端整页滚动，保留内部可滚动区域的滚动和双指缩放。 */
 export const usePreventPageScroll = (enabled: boolean) => {
   useEffect(() => {

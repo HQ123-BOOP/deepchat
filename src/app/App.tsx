@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
-import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
+import { useIsMobile, useMobileViewport, usePreventPageScroll, usePreventPageZoom } from './viewport.js'
 import {
   bindChatPersistence,
   initChat,
@@ -55,6 +55,7 @@ export const App = () => {
     state.activeId === null ? false : state.sessionLoadErrors[state.activeId] === true
   )
   const frameRef = useMobileViewport(isMobile)
+  usePreventPageZoom(true)
   const streaming = useChatStore((state) =>
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
