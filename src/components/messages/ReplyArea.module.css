@@ -38,19 +38,13 @@
   /* 吸顶时用页面底色遮住下方滚过的内容 */
   background: var(--dsw-alias-bg-base);
 
-  &:hover {
-    color: var(--dsw-alias-label-primary);
+  /* 只在有真实指针设备的悬停时加深；触摸端点开/折叠后不保留 sticky hover，
+     标题保持和思考正文一样的淡色 */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--dsw-alias-label-primary);
+    }
   }
-}
-
-.titleIcon {
-  display: flex;
-  margin-right: 6px;
-  color: var(--dsw-alias-brand-primary);
-}
-
-.stoppedIcon {
-  color: var(--dsw-alias-label-tertiary);
 }
 
 .titleText {
