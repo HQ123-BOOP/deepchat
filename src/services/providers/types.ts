@@ -57,7 +57,7 @@ export type ProviderRequest = {
   reasoningEffort?: ReasoningEffort
 }
 
-export type StopReason = 'stop' | 'tool_calls' | 'length' | 'error'
+export type StopReason = 'stop' | 'tool_calls' | 'length' | 'error' | 'refusal'
 
 /** 统一的流式事件；上层据此更新 UI、驱动 ReAct 循环 */
 export type ProviderEvent =

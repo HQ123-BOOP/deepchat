@@ -10,6 +10,12 @@ declare const styles: {
   readonly "alwaysShow": string;
   readonly "summary": string;
   readonly "summaryActive": string;
+  readonly "refusal": string;
+  readonly "refusalBlur": string;
+  readonly "refusalOverlay": string;
+  readonly "refusalPanel": string;
+  readonly "refusalTitle": string;
+  readonly "refusalActions": string;
 };
 export = styles;
 

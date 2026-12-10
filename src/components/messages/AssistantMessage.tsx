@@ -1,9 +1,11 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { IconRefreshOutline16 } from '../base/icons.js'
+import { Button } from '../base/Button.js'
+import { showToast } from '../base/toastState.js'
 import { describeReply } from '../../services/chat/describe.js'
-import { regenerateReply } from '../../services/chat/store.js'
+import { forkFromPreviousTurn, regenerateReply } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
@@ -25,6 +27,9 @@ import styles from './AssistantMessage.module.css'
 
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 
+/** 用户确认显示过的拦截内容：同一次运行内切走再回来不重复遮挡 */
+const revealedRefusals = new Set<string>()
+
 export const AssistantMessage = memo(function AssistantMessage({
   sessionId,
   message,
@@ -45,27 +50,31 @@ export const AssistantMessage = memo(function AssistantMessage({
   const t = useTranslate()
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
-  const notice = streaming ? null : describeReply(message)
-  // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
   const refused = message.stopReason === 'refusal'
-  const answer = refused ? null : view.answer
+  // 实时拒答（带 stopDetails）：内容保留但模糊遮挡；导入的拒绝回复仍只显示模板答复。
+  const liveRefusal = refused && message.stopDetails !== undefined
+  const [revealed, setRevealed] = useState(() => revealedRefusals.has(message.id))
+  const reveal = () => {
+    revealedRefusals.add(message.id)
+    setRevealed(true)
+  }
+  const notice = streaming || liveRefusal ? null : describeReply(message)
+  const answer = refused && !liveRefusal ? null : view.answer
   const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
     .filter(Boolean)
     .join('\n\n')
-  const copyText = responseText || notice?.text
+  const copyText = liveRefusal && !revealed ? '' : responseText || notice?.text
   const waiting = streaming && view.steps.length === 0 && !view.answer && !message.thinking
   const summaryEntry = `${message.id}-summary`
-  return (
-    <div className={styles.message}>
-      {message.compaction ? <CompactionMarker message={message} /> : null}
-      {refused ? null : (
-        <ReplyArea
-          message={message}
-          view={view}
-          streaming={streaming}
-          hasResponse={!!responseText}
-        />
-      )}
+  const fork = async () => {
+    const forked = await forkFromPreviousTurn(sessionId, message.id)
+    if (forked === null) {
+      showToast({ key: 'refusalForkFailed', type: 'error' })
+    }
+  }
+  const replyContent = (
+    <>
+      <ReplyArea message={message} view={view} streaming={streaming} hasResponse={!!responseText} />
       {answer ? (
         <Markdown
           className="ds-assistant-message-main-content"
@@ -76,6 +85,33 @@ export const AssistantMessage = memo(function AssistantMessage({
           sources={view.sources}
         />
       ) : null}
+    </>
+  )
+  return (
+    <div className={styles.message}>
+      {message.compaction ? <CompactionMarker message={message} /> : null}
+      {refused && !liveRefusal ? null : liveRefusal && !revealed ? (
+        <div className={styles.refusal}>
+          <div className={styles.refusalBlur} aria-hidden="true">
+            {replyContent}
+          </div>
+          <div className={styles.refusalOverlay}>
+            <div className={styles.refusalPanel} role="alert">
+              <div className={styles.refusalTitle}>{t('refusalBlockedTitle')}</div>
+              <div className={styles.refusalActions}>
+                <Button variant="outlined" size="m" onClick={reveal}>
+                  {t('refusalShowAnyway')}
+                </Button>
+                <Button variant="primary" size="m" onClick={() => void fork()}>
+                  {t('refusalForkPrevious')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        replyContent
+      )}
       {waiting ? (
         <div className={styles.waiting}>
           {[0, 1, 2].map((index) => (

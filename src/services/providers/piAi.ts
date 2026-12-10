@@ -416,13 +416,20 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
                   : 'stop',
           }
           break
-        case 'error':
+        case 'error': {
+          // 内容策略拦截被 pi-ai 归一成 error：按原始 finish_reason 还原成拒答
+          const raw = event.error.rawStopReason ?? ''
+          if (/filter|refus|sensitive/i.test(raw)) {
+            yield { type: 'done', stopReason: 'refusal' }
+            break
+          }
           yield {
             type: 'done',
             stopReason: 'error',
             error: event.error.errorMessage ?? 'pi-ai 请求失败',
           }
           break
+        }
       }
     }
   },

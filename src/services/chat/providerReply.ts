@@ -352,6 +352,19 @@ export const runProviderReply = async (options: ProviderReplyOptions): Promise<A
         })
         options.onDone(reply)
         return reply
+      } else if (event.type === 'done' && event.stopReason === 'refusal') {
+        // 内容策略拦截：内容保留给界面模糊遮挡，由用户决定是否显示
+        reply = settleReply(
+          {
+            ...reply,
+            stopReason: 'refusal',
+            stopDetails: { type: 'refusal', category: null, explanation: null },
+          },
+          'done',
+          Date.now()
+        )
+        options.onDone(reply)
+        return reply
       }
     }
     // 收尾时补齐仍未结束的思考块，避免用时停在最后一次 tick

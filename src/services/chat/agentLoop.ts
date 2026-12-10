@@ -52,7 +52,7 @@ export type AgentEvent =
    * 调用方按顺序追加到回复里保存，回放历史时原样送回模型。
    */
   | { type: 'trace'; messages: ProviderMessage[] }
-  | { type: 'done'; stopReason: 'stop' | 'length' | 'error'; error?: string }
+  | { type: 'done'; stopReason: 'stop' | 'length' | 'error' | 'refusal'; error?: string }
 
 export type AgentOptions = {
   provider: ChatProvider
@@ -91,7 +91,7 @@ export async function* runAgent(
   // 不设轮次上限：模型继续调用工具就继续驱动，直到它给出正文、报错或被 signal 取消。
   for (let step = 0; ; step++) {
     const pending: { call: ToolCall; index?: number }[] = []
-    let finish: 'stop' | 'length' | 'tool_calls' | 'error' = 'stop'
+    let finish: 'stop' | 'length' | 'tool_calls' | 'error' | 'refusal' = 'stop'
     let text = ''
     // 这一轮的思考与签名；必须随 assistant 消息回传，否则工具续轮会丢推理
     let reasoning = ''
@@ -120,7 +120,7 @@ export async function* runAgent(
         } else if (event.type === 'tool_call') {
           pending.push({ call: event.call, index: event.index })
         } else if (event.type === 'done') {
-          finish = event.stopReason === 'error' ? 'error' : event.stopReason
+          finish = event.stopReason
           if (event.error) {
             yield { type: 'done', stopReason: 'error', error: event.error }
             return
@@ -133,6 +133,12 @@ export async function* runAgent(
         return
       }
       yield { type: 'done', stopReason: 'error', error: error instanceof Error ? error.message : String(error) }
+      return
+    }
+
+    // 内容策略拦截：不再执行残留的工具调用，把拒答交给上层展示
+    if (finish === 'refusal') {
+      yield { type: 'done', stopReason: 'refusal' }
       return
     }
 

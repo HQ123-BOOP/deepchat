@@ -170,15 +170,18 @@ const hasSendableContent = (reply: AssistantMessage): boolean =>
 
 /**
  * 历史里的可用轮次：提问 + 有可回传内容的回答。
- * 失败与拒绝的轮次也保留提问和已执行的工具步骤，只是提示文案本身不进入上下文。
+ * 失败与导入的拒绝轮次也保留提问和已执行的工具步骤，只是提示文案本身不进入上下文。
+ * 实时拒答（带 stopDetails）整轮不进入上下文：被拦截的正文与思考留在消息里仅用于展示。
  */
 const usableRounds = (history: Message[]): [UserMessage, AssistantMessage][] => {
   const rounds: [UserMessage, AssistantMessage][] = []
   for (let i = 0; i + 1 < history.length; i++) {
     const [user, reply] = [history[i], history[i + 1]]
+    const liveRefusal = reply.role === 'assistant' && reply.stopReason === 'refusal' && reply.stopDetails !== undefined
     if (
       user.role === 'user' &&
       reply.role === 'assistant' &&
+      !liveRefusal &&
       (reply.status === 'error' || reply.stopReason === 'refusal' || hasSendableContent(reply))
     ) {
       rounds.push([user, reply])

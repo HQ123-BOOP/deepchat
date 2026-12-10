@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { translate } from '../../i18n/index.js'
 import { createId } from '../../utils/id.js'
 import { formatDate } from '../../utils/format.js'
 import { createConfiguredPiProvider, modelAcceptsImages, resolveModelLimits } from '../providers/piAi.js'
@@ -593,6 +594,56 @@ export const newChat = () => {
     set({ activeId: null })
     trimSessionCache()
   }
+}
+
+/**
+ * 从被拦截的回复前一处分叉：把当前分支截至上一次回答的历史复制成新会话。
+ * 新消息重新生成 id 并重连父子关系；附件按 file id 共享，删除时由引用计数兜底。
+ */
+export const forkFromPreviousTurn = async (
+  sessionId: string,
+  replyId: string
+): Promise<string | null> => {
+  const session = getSession(sessionId)
+  if (!session || deletingSessions.has(sessionId) || getStreamController(sessionId)) {
+    return null
+  }
+  const path = getVisibleMessages(session)
+  const index = path.findIndex((message) => message.id === replyId)
+  if (index < 0) {
+    return null
+  }
+  // 被拦截的回复连同它的提问都不复制：新会话停在上一次回答
+  const prefix = path.slice(0, Math.max(0, index - 1))
+  const cloned = prefix.map((message) => ({ ...message, id: createId() }) as Message)
+  cloned.forEach((message, i) => {
+    message.parentId = i === 0 ? null : cloned[i - 1].id
+    message.selectedChildId = cloned[i + 1]?.id
+  })
+  const now = Date.now()
+  const fork: Session = {
+    id: createId(),
+    title: translate('forkedSessionTitle', {
+      title: session.title || translate('untitledChat'),
+    }),
+    createdAt: now,
+    updatedAt: now,
+    messages: cloned,
+    rootMessageId: cloned[0]?.id ?? null,
+    ...(session.startModel ? { startModel: session.startModel } : {}),
+  }
+  try {
+    await db.saveSession(fork)
+  } catch {
+    return null
+  }
+  touchSession(fork.id)
+  set((state) => ({
+    sessions: sortSessions([toSessionSummary(fork), ...state.sessions]),
+    sessionCache: { ...state.sessionCache, [fork.id]: fork },
+    activeId: fork.id,
+  }))
+  return fork.id
 }
 
 export const selectSession = (id: string) => {
