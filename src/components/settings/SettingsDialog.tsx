@@ -130,7 +130,7 @@ const SettingsContent = () => {
               onClick={() => setSection(item.value)}
             >
               {item.icon}
-              {t(item.label)}
+              <span className={styles.navLabel}>{t(item.label)}</span>
             </button>
           ))}
         </div>

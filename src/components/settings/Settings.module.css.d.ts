@@ -11,6 +11,7 @@ declare const styles: {
   readonly "languageOptionCheck": string;
   readonly "dialogMain": string;
   readonly "navigation": string;
+  readonly "navLabel": string;
   readonly "navItem": string;
   readonly "navItemActive": string;
   readonly "content": string;
