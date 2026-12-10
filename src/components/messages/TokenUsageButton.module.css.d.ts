@@ -1,0 +1,21 @@
+declare const styles: {
+  readonly "root": string;
+  readonly "panel": string;
+  readonly "header": string;
+  readonly "title": string;
+  readonly "total": string;
+  readonly "rows": string;
+  readonly "row": string;
+  readonly "divider": string;
+  readonly "contextHeader": string;
+  readonly "bar": string;
+  readonly "segmentSystem": string;
+  readonly "segmentTools": string;
+  readonly "segmentMessages": string;
+  readonly "breakdown": string;
+  readonly "legend": string;
+  readonly "dotSystem": string;
+  readonly "dotTools": string;
+  readonly "dotMessages": string;
+};
+export = styles;

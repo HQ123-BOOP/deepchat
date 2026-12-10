@@ -4,42 +4,12 @@ import { useDismiss } from '../base/anchored.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
 import { resolveModelLimits } from '../../services/providers/piAi.js'
-import { estimateTokens } from '../../services/chat/providerContext.js'
-import type { Message } from '../../services/chat/types.js'
+import { estimateMessageTokens, formatTokens } from '../../services/chat/tokenEstimate.js'
 import styles from './ContextMeter.module.css'
 
 /** 圆圈几何：14px viewBox，2px 描边 */
 const RADIUS = 5.5
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
-
-/** 最近一次 usage 之后新增的消息按其文本长度估算，和 harness 的 surface 增量同理 */
-const estimateMessage = (message: Message) => {
-  if (message.role === 'user') {
-    return estimateTokens(message.content) + message.files.length * 64 + 8
-  }
-  let total = 8
-  for (const block of message.blocks) {
-    if (block.type === 'text') {
-      total += estimateTokens(block.text)
-    } else if (block.type === 'thinking') {
-      total += estimateTokens(block.thinking)
-    }
-  }
-  return total
-}
-
-const formatTokens = (value: number) => {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`
-  }
-  if (value >= 10_000) {
-    return `${Math.round(value / 1_000)}K`
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}K`
-  }
-  return String(value)
-}
 
 /** 输入栏的上下文占用：圆圈进度 + 百分比，点击展开已用 / 窗口 */
 export const ContextMeter = ({ sessionId }: { sessionId: string | null }) => {
@@ -62,7 +32,7 @@ export const ContextMeter = ({ sessionId }: { sessionId: string | null }) => {
       const output = message.usage.output_tokens
       let extra = 0
       for (let next = i + 1; next < messages.length; next++) {
-        extra += estimateMessage(messages[next])
+        extra += estimateMessageTokens(messages[next])
       }
       return pressure + output + extra
     }

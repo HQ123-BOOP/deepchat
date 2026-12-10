@@ -405,6 +405,12 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
             type: 'usage',
             inputTokens: event.message.usage.input,
             outputTokens: event.message.usage.output,
+            ...(event.message.usage.cacheRead > 0
+              ? { cacheReadTokens: event.message.usage.cacheRead }
+              : {}),
+            ...(event.message.usage.cacheWrite > 0
+              ? { cacheWriteTokens: event.message.usage.cacheWrite }
+              : {}),
           }
           yield {
             type: 'done',

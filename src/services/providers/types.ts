@@ -66,7 +66,13 @@ export type ProviderEvent =
   /** 思考块结束时到达的签名；缺失时该段思考无法在下一轮原样回传 */
   | { type: 'reasoning_signature'; signature: string }
   | { type: 'tool_call'; call: ToolCall; index?: number }
-  | { type: 'usage'; inputTokens: number; outputTokens: number }
+  | {
+      type: 'usage'
+      inputTokens: number
+      outputTokens: number
+      cacheReadTokens?: number
+      cacheWriteTokens?: number
+    }
   | { type: 'done'; stopReason: StopReason; error?: string }
 
 export interface ChatProvider {

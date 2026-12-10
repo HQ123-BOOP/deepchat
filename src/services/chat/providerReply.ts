@@ -183,6 +183,17 @@ export const runProviderReply = async (options: ProviderReplyOptions): Promise<A
         appendToLast('thinking', event.text)
       } else if (event.type === 'reasoning_signature') {
         attachReasoningSignature(event.signature)
+      } else if (event.type === 'usage') {
+        reply = {
+          ...reply,
+          usage: {
+            input_tokens: event.inputTokens,
+            cache_creation_input_tokens: event.cacheWriteTokens ?? 0,
+            cache_read_input_tokens: event.cacheReadTokens ?? 0,
+            output_tokens: event.outputTokens,
+          },
+        }
+        options.onChange(reply)
       } else if (event.type === 'trace') {
         // function call 与结果按步骤落库；正文和思考不重复存，回放时按长度从 blocks 取回
         for (const message of event.messages) {

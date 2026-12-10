@@ -16,6 +16,7 @@ import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { CompactionMarker } from './CompactionMarker.js'
+import { TokenUsageButton } from './TokenUsageButton.js'
 import { ReplyArea } from './ReplyArea.js'
 import { useReplyView } from './useReplyView.js'
 import {
@@ -54,6 +55,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   // 实时拒答（带 stopDetails）：内容保留但模糊遮挡；导入的拒绝回复仍只显示模板答复。
   const liveRefusal = refused && message.stopDetails !== undefined
   const [revealed, setRevealed] = useState(() => revealedRefusals.has(message.id))
+  const [tokenCardOpen, setTokenCardOpen] = useState(false)
   const reveal = () => {
     revealedRefusals.add(message.id)
     setRevealed(true)
@@ -179,7 +181,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       {streaming ? null : (
         <div className={styles.bottom}>
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
-          <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
+          <div className={clsx(styles.actions, (isLast || tokenCardOpen) && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
             {responseText && !refused ? (
               <ReadAloudButton messageId={message.id} text={responseText} />
@@ -194,6 +196,13 @@ export const AssistantMessage = memo(function AssistantMessage({
                 regenerateReply(sessionId, message.id)
               }}
             />
+            {message.usage ? (
+              <TokenUsageButton
+                sessionId={sessionId}
+                message={message}
+                onOpenChange={setTokenCardOpen}
+              />
+            ) : null}
           </div>
         </div>
       )}

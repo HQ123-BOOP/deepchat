@@ -24,6 +24,14 @@ export type AgentEvent =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'reasoning_signature'; signature: string }
+  /** 本次请求的 token 用量；缓存字段缺省表示提供商未回报 */
+  | {
+      type: 'usage'
+      inputTokens: number
+      outputTokens: number
+      cacheReadTokens?: number
+      cacheWriteTokens?: number
+    }
   /** round = ReAct 循环的第几轮，同一轮内的多个工具调用可合并展示 */
   | { type: 'tool_start'; call: ToolCall; round: number; index?: number }
   | {
@@ -117,6 +125,18 @@ export async function* runAgent(
         } else if (event.type === 'reasoning_signature') {
           reasoningSignature = event.signature
           yield { type: 'reasoning_signature', signature: event.signature }
+        } else if (event.type === 'usage') {
+          yield {
+            type: 'usage',
+            inputTokens: event.inputTokens,
+            outputTokens: event.outputTokens,
+            ...(event.cacheReadTokens === undefined
+              ? {}
+              : { cacheReadTokens: event.cacheReadTokens }),
+            ...(event.cacheWriteTokens === undefined
+              ? {}
+              : { cacheWriteTokens: event.cacheWriteTokens }),
+          }
         } else if (event.type === 'tool_call') {
           pending.push({ call: event.call, index: event.index })
         } else if (event.type === 'done') {

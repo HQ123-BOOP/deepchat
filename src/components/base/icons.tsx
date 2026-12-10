@@ -113,6 +113,22 @@ export const IconEditOutline16 = () => (
   </svg>
 )
 
+export const IconTokenUsageOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="8" cy="3.6" rx="5.4" ry="2.1" stroke="currentColor" strokeWidth="1.2" />
+    <path
+      d="M2.6 3.6v4.3c0 1.16 2.42 2.1 5.4 2.1s5.4-.94 5.4-2.1V3.6"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    />
+    <path
+      d="M2.6 7.9v4.3c0 1.16 2.42 2.1 5.4 2.1s5.4-.94 5.4-2.1V7.9"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    />
+  </svg>
+)
+
 export const IconInfoOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <circle cx="8" cy="8" r="6.4" stroke="currentColor" strokeWidth="1.2" />
