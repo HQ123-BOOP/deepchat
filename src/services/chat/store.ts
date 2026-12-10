@@ -3,7 +3,7 @@ import { translate } from '../../i18n/index.js'
 import { createId } from '../../utils/id.js'
 import { formatDate } from '../../utils/format.js'
 import { createConfiguredPiProvider, modelAcceptsImages, resolveModelLimits } from '../providers/piAi.js'
-import type { ProviderImage } from '../providers/types.js'
+import type { ProviderImage, ToolSchema } from '../providers/types.js'
 import {
   OCR_TOOL_SCHEMA,
   READ_TOOL_SCHEMA,
@@ -243,6 +243,29 @@ export const bindChatPersistence = () => {
   }
 }
 
+/** 本轮声明的工具；ocr_file 只在带文档附件时声明 */
+const toolSchemasFor = (needsOcr: boolean): ToolSchema[] => [
+  ...WEB_TOOL_SCHEMAS,
+  ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
+  READ_TOOL_SCHEMA,
+]
+
+/** 会话通知只跟踪常驻工具：去掉随附件声明的 ocr_file，MCP 工具会随声明一起纳入 */
+const trackedToolNames = (schemas: ToolSchema[]): string[] =>
+  schemas.map((tool) => tool.name).filter((name) => name !== 'ocr_file')
+
+const TRACKED_TOOL_NAMES = trackedToolNames(toolSchemasFor(false))
+
+/**
+ * 0.6.0 之前声明过的常驻工具。老会话没有工具快照时用它作基线，
+ * 这样升级后模型能收到一次 write / edit / present 已不可用的通知。
+ */
+const LEGACY_TOOL_NAMES = ['web_search', 'read_url', 'read', 'write', 'edit', 'present']
+
+/** 按英文习惯连接工具名：a、a and b、a, b and c */
+const joinToolNames = (names: string[]): string =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+
 /**
  * 本轮需要追加的环境通知：与上一次告诉模型的状态比较，只有变化才写。
  * 基线取这条提问之前最近一条带快照的回复；首轮回落到会话起点。
@@ -275,11 +298,25 @@ const turnContextFor = (
     lines.push(`web_search is currently ${state}.`)
     lines.push(`read_url is currently ${state}.`)
   }
+  // 老会话没有工具快照，但有历史回复时按升级前的工具集比较，只通知这一次
+  const hasHistory = branch.some((message) => message.role === 'assistant')
+  const previousTools = previous?.toolNames ?? (hasHistory ? LEGACY_TOOL_NAMES : TRACKED_TOOL_NAMES)
+  const removed = previousTools.filter((name) => !TRACKED_TOOL_NAMES.includes(name))
+  const added = TRACKED_TOOL_NAMES.filter((name) => !previousTools.includes(name))
+  if (removed.length > 0) {
+    const verb = removed.length === 1 ? 'is' : 'are'
+    lines.push(`Tools update: ${joinToolNames(removed)} ${verb} no longer available.`)
+  }
+  if (added.length > 0) {
+    const verb = added.length === 1 ? 'is' : 'are'
+    lines.push(`Tools update: ${joinToolNames(added)} ${verb} now available.`)
+  }
   return {
     ...(lines.length > 0 ? { notice: lines.join('\n') } : {}),
     date,
     model,
     web,
+    toolNames: TRACKED_TOOL_NAMES,
   }
 }
 
@@ -1135,12 +1172,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     const hasDocuments = refs.some((ref) => !ref.isImage)
     const needsOcr = refs.length > 0 && (hasDocuments || !acceptsImages)
     // 联网工具始终声明，开关只决定执行层是否放行：工具集合恒定，前缀缓存才不会被开关打断
-    const toolSchemas = [
-      ...WEB_TOOL_SCHEMAS,
-      ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
-      // 附件续读：长文档 OCR 后按行读取
-      READ_TOOL_SCHEMA,
-    ]
+    const toolSchemas = toolSchemasFor(needsOcr)
     // 工具只会调 DeepSeek 服务：优先独立配置的 Key，其次旧版 Key，DeepSeek 模型可复用模型 Key
     const serviceApiKey =
       settings.provider.serviceApiKey.trim() ||

@@ -147,6 +147,11 @@ export type TurnContext = {
   model: string
   /** 请求时联网开关是否打开 */
   web: boolean
+  /**
+   * 请求时声明的常驻工具名（不含按附件声明的 ocr_file）。
+   * 工具增删时据此比较并生成通知。
+   */
+  toolNames?: string[]
 }
 
 export type AssistantMessage = MessageBranch & {
