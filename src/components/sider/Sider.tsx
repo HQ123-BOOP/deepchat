@@ -9,7 +9,7 @@ import {
 } from '../base/icons.js'
 import { setSiderCollapsed } from '../../services/settings.js'
 import { appVersion } from '../../services/updates.js'
-import { openExternal } from '../../services/nativeMedia.js'
+import { openExternalUrl } from '../../services/externalLink.js'
 import { groupSessions } from '../../services/chat/sessionGroups.js'
 import { loadMoreSessions, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
@@ -78,9 +78,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             brandClicks.current = recent
             if (recent.length >= 5) {
               brandClicks.current = []
-              if (!openExternal(PROJECT_URL)) {
-                window.open(PROJECT_URL, '_blank', 'noreferrer')
-              }
+              openExternalUrl(PROJECT_URL)
             }
           }}
         >

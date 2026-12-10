@@ -53,7 +53,7 @@ import { builtinProviders, getBuiltinModels, type BuiltinProvider } from '@earen
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import logoUrl from '../../assets/deepchat.svg'
 import licenseText from '../../../LICENSE'
-import { openExternal } from '../../services/nativeMedia.js'
+import { openExternalUrl } from '../../services/externalLink.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { SearchSelect } from '../base/SearchSelect.js'
@@ -1100,7 +1100,7 @@ const UpdateSetting = () => {
               variant="primary"
               size="m"
               className={styles.cellButton}
-              onClick={() => window.open(update.url, '_blank', 'noreferrer')}
+              onClick={() => openExternalUrl(update.url)}
             >
               {t('settingsUpdateDownload')}
             </Button>
@@ -1485,11 +1485,7 @@ const SbomModal = ({ onClose }: { onClose: () => void }) => {
 const AboutSection = () => {
   const t = useTranslate()
   const [panel, setPanel] = useState<'license' | 'sbom' | null>(null)
-  const openUrl = (url: string) => {
-    if (!openExternal(url)) {
-      window.open(url, '_blank', 'noreferrer')
-    }
-  }
+  const openUrl = (url: string) => openExternalUrl(url)
   return (
     <>
       <div className={styles.about}>
