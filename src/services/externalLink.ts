@@ -1,27 +1,14 @@
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { isTauriShell } from './desktop.js'
-import { openExternal } from './nativeMedia.js'
-
-type TauriInternals = {
-  invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
-}
-
-const getInternals = () =>
-  (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__
 
 /**
- * 统一打开外链：Android 原生桥 → 桌面 Tauri 命令 → 浏览器新标签页。
- * 网页版和桌面壳都交给系统浏览器，避免 WebView 直接跳转让应用界面丢失。
+ * 统一打开外链：Tauri 壳（桌面与移动端）交给官方 opener 插件走系统浏览器，
+ * 网页版退回新标签页。Android WebView 不支持多窗口，window.open 会原地导航，
+ * 所以壳里绝不使用它。
  */
 export const openExternalUrl = (url: string): void => {
-  if (openExternal(url)) {
-    return
-  }
   if (isTauriShell()) {
-    void getInternals()
-      ?.invoke('open_external', { url })
-      .catch(() => {
-        window.open(url, '_blank', 'noreferrer')
-      })
+    void openUrl(url).catch(() => {})
     return
   }
   window.open(url, '_blank', 'noreferrer')

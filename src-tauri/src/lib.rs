@@ -1,6 +1,5 @@
 mod asr;
 mod db;
-mod opener;
 mod secrets;
 
 /// 让原生标题栏跟随应用内主题；不支持主题的平台直接忽略。
@@ -18,13 +17,13 @@ fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), S
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             db::init(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             set_window_theme,
-            opener::open_external,
             asr::asr_open,
             asr::asr_transcribe,
             asr::asr_close,

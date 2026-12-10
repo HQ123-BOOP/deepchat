@@ -114,6 +114,7 @@ class MainActivity : TauriActivity() {
     val url = webViewRef?.url ?: return false
     return url.startsWith("https://tauri.localhost") ||
       url.startsWith("http://tauri.localhost") ||
+      url.startsWith("tauri://localhost") ||
       url.startsWith("http://localhost") ||
       url.startsWith("http://127.0.0.1")
   }
@@ -205,20 +206,6 @@ class MainActivity : TauriActivity() {
           "window.__androidPhotoData && window.__androidPhotoData(" +
             "${JSONObject.quote(id)}, ${JSONObject.quote(dataUrl)})"
         )
-      }
-    }
-
-    @JavascriptInterface
-    fun openExternal(url: String) {
-      if (!isAppPage()) {
-        return
-      }
-      runOnUiThread {
-        try {
-          startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (_: Exception) {
-          // 没有可处理该链接的应用时忽略
-        }
       }
     }
   }

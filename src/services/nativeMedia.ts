@@ -11,7 +11,6 @@ export type RecentPhoto = {
 type AndroidMediaBridge = {
   listRecentPhotos: (limit: number) => void
   readPhoto: (id: string) => void
-  openExternal: (url: string) => void
 }
 
 const getBridge = () =>
@@ -114,20 +113,6 @@ export const readPhoto = (id: string): Promise<string | null> => {
       settleRead(id, null)
     }
   })
-}
-
-/** 用系统浏览器打开外链，避免 WebView 跳转后丢失当前会话；返回是否已交给原生处理 */
-export const openExternal = (url: string): boolean => {
-  const bridge = getBridge()
-  if (!bridge) {
-    return false
-  }
-  try {
-    bridge.openExternal(url)
-    return true
-  } catch {
-    return false
-  }
 }
 
 /** data URL 转成可直接加入草稿的图片文件 */
