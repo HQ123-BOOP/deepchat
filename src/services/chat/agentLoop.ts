@@ -19,15 +19,11 @@ import type {
   ToolCall,
   ToolSchema,
 } from '../providers/types.js'
-import type { PresentedFile } from './types.js'
 
 export type AgentEvent =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'reasoning_signature'; signature: string }
-  /** 工具调用参数开始生成，供 UI 在执行前先显示文件卡片 */
-  | { type: 'tool_prepare'; index: number; name: string }
-  | { type: 'tool_prepare_delta'; index: number; delta: string; name?: string }
   /** round = ReAct 循环的第几轮，同一轮内的多个工具调用可合并展示 */
   | { type: 'tool_start'; call: ToolCall; round: number; index?: number }
   | {
@@ -41,24 +37,15 @@ export type AgentEvent =
       failure?: { code: ToolFailureCode; tool: string; status: number }
       /** 附件解析结果，供 UI 显示一行可点开的记录 */
       attachment?: AttachmentSummary
-      /** write / edit 的产物，供 UI 显示文件卡片 */
-      workspace?: {
-        path: string
-        action: 'create' | 'update' | 'edit'
-        added: number
-        removed: number
-      }
       /** read 的窗口信息，供 UI 显示读取卡片 */
       read?: {
-        kind: 'attachment' | 'workspace'
+        kind: 'attachment'
         target: string
         name: string
         from: number
         to: number
         total: number
       }
-      /** present 声明的交付文件 */
-      presented?: PresentedFile[]
     }
   /**
    * 本轮产生的原始 function call 消息：assistant 工具调用与对应的 tool 结果。
@@ -74,8 +61,6 @@ export type AgentOptions = {
   messages: ProviderMessage[]
   /** 本轮声明给模型的工具；由联网开关与本轮附件决定 */
   tools?: ToolSchema[]
-  /** 会话 id：write / edit 的工作区按会话隔离 */
-  sessionId: string
   /** DeepSeek Key，用于执行 search/fetch/ocr；缺失时工具调用会失败 */
   toolApiKey: string
   /** 按附件 id 读取本地原件，供 ocr_file 使用 */
@@ -132,15 +117,6 @@ export async function* runAgent(
         } else if (event.type === 'reasoning_signature') {
           reasoningSignature = event.signature
           yield { type: 'reasoning_signature', signature: event.signature }
-        } else if (event.type === 'tool_prepare') {
-          yield { type: 'tool_prepare', index: event.index, name: event.name }
-        } else if (event.type === 'tool_prepare_delta') {
-          yield {
-            type: 'tool_prepare_delta',
-            index: event.index,
-            delta: event.delta,
-            ...(event.name ? { name: event.name } : {}),
-          }
         } else if (event.type === 'tool_call') {
           pending.push({ call: event.call, index: event.index })
         } else if (event.type === 'done') {
@@ -180,18 +156,13 @@ export async function* runAgent(
       let content: string
       let sources: ToolSource[] = []
       let attachment: AttachmentSummary | undefined
-      let workspace:
-        | { path: string; action: 'create' | 'update' | 'edit'; added: number; removed: number }
-        | undefined
       let read:
-        | { kind: 'attachment' | 'workspace'; target: string; name: string; from: number; to: number; total: number }
+        | { kind: 'attachment'; target: string; name: string; from: number; to: number; total: number }
         | undefined
-      let presented: PresentedFile[] | undefined
       try {
         const parsed = call.arguments ? (JSON.parse(call.arguments) as Record<string, unknown>) : {}
         const result = await runTool(call.name, parsed, {
           apiKey: options.toolApiKey,
-          sessionId: options.sessionId,
           loadFile: options.loadFile,
           saveFileText: options.saveFileText,
           loadFileText: options.loadFileText,
@@ -202,9 +173,7 @@ export async function* runAgent(
         content = result.content
         sources = result.sources
         attachment = result.attachment
-        workspace = result.workspace
         read = result.read
-        presented = result.presented
         yield {
           type: 'tool_result',
           call,
@@ -212,9 +181,7 @@ export async function* runAgent(
           sources,
           ok: true,
           attachment,
-          workspace,
           read,
-          presented,
         }
       } catch (error) {
         const failure = classifyToolFailure(call.name, error)

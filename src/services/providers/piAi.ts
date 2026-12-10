@@ -389,24 +389,6 @@ export const createPiAiProvider = (config: PiAiConfig): ChatProvider => ({
           }
           break
         }
-        case 'toolcall_start': {
-          const block = event.partial.content[event.contentIndex]
-          if (block?.type === 'toolCall') {
-            yield { type: 'tool_prepare', index: event.contentIndex, name: block.name }
-          }
-          break
-        }
-        case 'toolcall_delta': {
-          // 有些端点把工具名放在后续增量里，随增量一起带上，准备行才能识别 write/edit
-          const block = event.partial.content[event.contentIndex]
-          yield {
-            type: 'tool_prepare_delta',
-            index: event.contentIndex,
-            delta: event.delta,
-            ...(block?.type === 'toolCall' && block.name ? { name: block.name } : {}),
-          }
-          break
-        }
         case 'toolcall_end':
           yield {
             type: 'tool_call',

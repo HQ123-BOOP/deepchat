@@ -60,12 +60,7 @@ pub fn run() {
             db::db_merge_staging,
             db::db_session_versions,
             db::db_import_mode,
-            db::db_search,
-            db::ws_list,
-            db::ws_read,
-            db::ws_export,
-            db::ws_write,
-            db::ws_edit
+            db::db_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

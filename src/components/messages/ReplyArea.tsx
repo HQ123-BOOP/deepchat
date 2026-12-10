@@ -8,11 +8,9 @@ import {
   IconChevronRightOutline14,
   IconCheckedOutline14,
   IconCloseFill14,
-  IconEditOutline16,
   IconFileOutline20,
   IconLinkOutline16,
   IconPaperclipOutline16,
-  IconPlusOutline16,
   IconRightUpOutline14,
   IconSearchOutline16,
   IconSearchWarningOutline16,
@@ -20,8 +18,6 @@ import {
   IconWarningOutline16,
 } from '../base/icons.js'
 import { loadFileText, type StoredFileText } from '../../services/chat/db.js'
-import { readWorkspaceFile } from '../../services/workspace.js'
-import { showToast } from '../base/toastState.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
 import {
   getAreaTitle,
@@ -38,11 +34,9 @@ import {
   type Source,
   type Step,
   type ToolErrorStep,
-  type WorkspaceStep,
 } from '../../services/chat/view.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileTextViewer } from '../files/FileTextViewer.js'
-import { WorkspaceFileViewer } from '../files/WorkspaceFileViewer.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
@@ -68,13 +62,11 @@ const useTicker = (active: boolean, interval: number) => {
  * 未开启时只有工具步骤（如普通搜索的「已阅读 N 个网页」）。
  */
 export const ReplyArea = memo(function ReplyArea({
-  sessionId,
   message,
   view,
   streaming,
   hasResponse,
 }: {
-  sessionId: string
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
@@ -111,7 +103,6 @@ export const ReplyArea = memo(function ReplyArea({
             <StepItem
               key={stepKey(step)}
               step={step}
-              sessionId={sessionId}
               message={message}
               sources={view.sources}
               streaming={streaming}
@@ -129,14 +120,12 @@ const stepKey = (step: Step) => step.key
 
 const StepItem = ({
   step,
-  sessionId,
   message,
   sources,
   streaming,
   isLast,
 }: {
   step: Step
-  sessionId: string
   message: AssistantMessage
   sources: Source[]
   streaming: boolean
@@ -187,10 +176,8 @@ const StepItem = ({
       )
     case 'attachment':
       return <AttachmentRow step={step} isLast={isLast} />
-    case 'workspace':
-      return <WorkspaceRow step={step} sessionId={sessionId} isLast={isLast} />
     case 'file_read':
-      return <ReadFileRow step={step} sessionId={sessionId} isLast={isLast} />
+      return <ReadFileRow step={step} isLast={isLast} />
     default:
       return null
   }
@@ -211,15 +198,6 @@ const toolErrorText = (step: ToolErrorStep, t: Translate): string => {
   }
   if (step.tool === 'read') {
     return t(step.code === 'invalid_arguments' ? 'toolReadFileInvalid' : 'toolReadFileFailed')
-  }
-  if (step.tool === 'write') {
-    return t(step.code === 'invalid_arguments' ? 'toolWriteInvalid' : 'toolWriteFailed')
-  }
-  if (step.tool === 'edit') {
-    return t(step.code === 'invalid_arguments' ? 'toolEditInvalid' : 'toolEditFailed')
-  }
-  if (step.tool === 'present') {
-    return t(step.code === 'invalid_arguments' ? 'toolPresentInvalid' : 'toolPresentFailed')
   }
   return t('toolSearchFail')
 }
@@ -372,117 +350,17 @@ const AttachmentRow = ({ step, isLast }: { step: AttachmentStep; isLast: boolean
   )
 }
 
-/** write / edit 产物：一行文件记录，执行中显示正文大小，完成后显示增删行数 */
-const WorkspaceRow = ({
-  step,
-  sessionId,
-  isLast,
-}: {
-  step: WorkspaceStep
-  sessionId: string
-  isLast: boolean
-}) => {
+/** 读取文件：显示文件名与行范围 */
+const ReadFileRow = ({ step, isLast }: { step: ReadFileStep; isLast: boolean }) => {
   const t = useTranslate()
-  const [text, setText] = useState<string | null>(null)
-  const action = step.action ?? (step.operation === 'created' ? 'create' : 'update')
-  const running = step.status === 'running'
-  const actionLabel = t(
-    action === 'write'
-      ? 'fileActionWrite'
-      : action === 'create'
-        ? 'fileActionCreate'
-        : action === 'edit'
-          ? 'fileActionEdit'
-          : 'fileActionUpdate'
-  )
-  const open = async () => {
-    const next = await readWorkspaceFile(sessionId, step.path)
-    if (next === null) {
-      showToast({ key: 'workspaceMissing' })
-      return
-    }
-    setText(next)
-  }
   return (
-    <>
-      <ToolRow
-        icon={
-          action === 'create' ? (
-            <IconPlusOutline16 />
-          ) : action === 'update' || action === 'edit' || action === 'write' ? (
-            <IconEditOutline16 />
-          ) : (
-            <IconFileOutline20 />
-          )
-        }
-        isLast={isLast}
-      >
-        <span className={styles.fileAction}>{actionLabel}</span>
-        <button type="button" className={styles.attachment} onClick={open}>
-          {step.path}
-        </button>
-        {step.added !== undefined ? (
-          <span className={styles.fileDiff}>
-            <span className={styles.diffAdd}>+{step.added}</span>
-            <span className={styles.diffRemove}>-{step.removed ?? 0}</span>
-          </span>
-        ) : running && step.bytes !== undefined ? (
-          <span className={styles.attachmentMeta}>{Math.ceil(step.bytes / 1024)}KB</span>
-        ) : step.chars !== undefined ? (
-          <span className={styles.attachmentMeta}>
-            {t('workspaceChars', { count: step.chars.toLocaleString() })}
-          </span>
-        ) : null}
-      </ToolRow>
-      {text !== null ? (
-        <WorkspaceFileViewer name={step.path} text={text} onClose={() => setText(null)} />
-      ) : null}
-    </>
-  )
-}
-
-/** 读取文件：显示文件名与行范围；工作区文件可点开预览 */
-const ReadFileRow = ({
-  step,
-  sessionId,
-  isLast,
-}: {
-  step: ReadFileStep
-  sessionId: string
-  isLast: boolean
-}) => {
-  const t = useTranslate()
-  const [text, setText] = useState<string | null>(null)
-  const open = async () => {
-    if (step.kind !== 'workspace') {
-      return
-    }
-    const next = await readWorkspaceFile(sessionId, step.target)
-    if (next === null) {
-      showToast({ key: 'workspaceMissing' })
-      return
-    }
-    setText(next)
-  }
-  return (
-    <>
-      <ToolRow icon={<IconFileOutline20 />} isLast={isLast}>
-        <span className={styles.fileAction}>{t('fileActionRead')}</span>
-        {step.kind === 'workspace' ? (
-          <button type="button" className={styles.attachment} onClick={open}>
-            {step.name}
-          </button>
-        ) : (
-          <span>{step.name}</span>
-        )}
-        <span className={styles.attachmentMeta}>
-          L{step.from}-L{step.to}
-        </span>
-      </ToolRow>
-      {text !== null ? (
-        <WorkspaceFileViewer name={step.name} text={text} onClose={() => setText(null)} />
-      ) : null}
-    </>
+    <ToolRow icon={<IconFileOutline20 />} isLast={isLast}>
+      <span className={styles.fileAction}>{t('fileActionRead')}</span>
+      <span>{step.name}</span>
+      <span className={styles.attachmentMeta}>
+        L{step.from}-L{step.to}
+      </span>
+    </ToolRow>
   )
 }
 

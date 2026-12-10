@@ -4,12 +4,9 @@ import { formatDate } from '../../utils/format.js'
 import { createConfiguredPiProvider, modelAcceptsImages, resolveModelLimits } from '../providers/piAi.js'
 import type { ProviderImage } from '../providers/types.js'
 import {
-  EDIT_TOOL_SCHEMA,
   OCR_TOOL_SCHEMA,
-  PRESENT_TOOL_SCHEMA,
   READ_TOOL_SCHEMA,
   WEB_TOOL_SCHEMAS,
-  WRITE_TOOL_SCHEMA,
 } from '../tools/registry.js'
 import { runProviderReply } from './providerReply.js'
 import { buildProviderMessages, summarizeHistory, type AttachmentRef } from './providerContext.js'
@@ -1090,11 +1087,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     const toolSchemas = [
       ...WEB_TOOL_SCHEMAS,
       ...(needsOcr ? [OCR_TOOL_SCHEMA] : []),
-      // 文件工具只写应用内工作区，任何对话都可以用
+      // 附件续读：长文档 OCR 后按行读取
       READ_TOOL_SCHEMA,
-      WRITE_TOOL_SCHEMA,
-      EDIT_TOOL_SCHEMA,
-      PRESENT_TOOL_SCHEMA,
     ]
     // 工具只会调 DeepSeek 服务：优先独立配置的 Key，其次旧版 Key，DeepSeek 模型可复用模型 Key
     const serviceApiKey =
@@ -1182,7 +1176,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       messages,
       tools: toolSchemas,
       webEnabled: settings.search,
-      sessionId,
       toolApiKey: serviceApiKey,
       loadFile: db.loadFile,
       saveFileText: db.saveFileText,
