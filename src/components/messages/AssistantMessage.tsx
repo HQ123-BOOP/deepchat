@@ -90,7 +90,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     </>
   )
   return (
-    <div className={styles.message}>
+    <div className={styles.message} data-message-id={message.id}>
       {message.compaction ? <CompactionMarker message={message} /> : null}
       {refused && !liveRefusal ? null : liveRefusal && !revealed ? (
         <div className={styles.refusal}>
