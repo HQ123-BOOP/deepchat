@@ -17,6 +17,7 @@ import { useUploads } from '../attachments.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import { estimatePromptParts } from './tokenEstimate.js'
+import { resizeInlineImage } from '../../utils/inlineImage.js'
 import * as db from './db.js'
 import {
   clearAllDrafts,
@@ -1073,12 +1074,19 @@ const sniffImageMime = async (blob: Blob): Promise<string> => {
   return ''
 }
 
+const SVG_MIME = 'image/svg+xml'
+const SVG_NAME = /\.svg$/i
+
 const resolveImageMime = async (file: FileAttachment, blob: Blob): Promise<string> => {
   if (INLINE_IMAGE_MIME.test(file.mimeType)) {
     return file.mimeType
   }
   if (INLINE_IMAGE_MIME.test(blob.type)) {
     return blob.type
+  }
+  // SVG 没有固定的二进制头，按 MIME 或扩展名识别，内联前会渲染成 1024×1024 的 PNG
+  if (file.mimeType === SVG_MIME || blob.type === SVG_MIME || SVG_NAME.test(file.name)) {
+    return SVG_MIME
   }
   return sniffImageMime(blob)
 }
@@ -1126,7 +1134,12 @@ const prepareAttachments = async (
       continue
     }
     signal.throwIfAborted()
-    images.push({ data: await blobToBase64(blob), mimeType })
+    const resized = await resizeInlineImage(blob, mimeType)
+    if (!resized) {
+      continue
+    }
+    signal.throwIfAborted()
+    images.push({ data: await blobToBase64(resized.blob), mimeType: resized.mimeType })
   }
   return { images, refs, fileNames }
 }
@@ -1222,7 +1235,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (!mimeType) {
             return undefined
           }
-          return { data: await blobToBase64(blob), mimeType }
+          const resized = await resizeInlineImage(blob, mimeType)
+          if (!resized) {
+            return undefined
+          }
+          return { data: await blobToBase64(resized.blob), mimeType: resized.mimeType }
         }
       : undefined
     const limits = resolveModelLimits(
