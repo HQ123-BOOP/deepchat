@@ -125,6 +125,7 @@ export const en = {
   backupInvalidBranches: 'The message branches in this file are corrupted and cannot be imported.',
   backupInvalidFiles: 'The attachment data in this file is corrupted and cannot be imported.',
   settingsLocalePreference: 'Language',
+  settingsSvgAsImage: 'Render SVG as images',
   settingsSafety: 'Content safety',
   settingsSafetyHigh: 'High',
   settingsSafetyLow: 'Low',

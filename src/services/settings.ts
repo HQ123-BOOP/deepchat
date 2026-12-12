@@ -96,6 +96,8 @@ type Settings = {
   ttsVoice: TtsVoice
   reasoningEffort: ReasoningEffort
   search: boolean
+  /** SVG 作为图片发送；关闭时按普通文件由 OCR 读取 */
+  svgAsImage: boolean
   safetyLevel: SafetyLevel
   siderCollapsed: boolean
   updateInterval: UpdateInterval
@@ -112,6 +114,7 @@ const KEYS = {
   reasoningEffort: 'chat-demo:reasoning-effort',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
+  svgAsImage: 'chat-demo:svg-as-image',
   safetyLevel: 'chat-demo:safety-level',
   siderCollapsed: 'chat-demo:sider-collapsed',
   updateInterval: 'chat-demo:update-interval',
@@ -259,6 +262,7 @@ export const useSettings = create<Settings>(() => ({
   ttsVoice: initialTtsVoice(),
   reasoningEffort: initialReasoningEffort(),
   search: read(KEYS.search) === 'true',
+  svgAsImage: read(KEYS.svgAsImage) !== 'false',
   safetyLevel: read(KEYS.safetyLevel) === 'low' ? 'low' : 'high',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   updateInterval: initialUpdateInterval(),
@@ -320,6 +324,11 @@ export const setReasoningEffort = (reasoningEffort: ReasoningEffort) => {
 export const setSearch = (search: boolean) => {
   write(KEYS.search, String(search))
   useSettings.setState({ search })
+}
+
+export const setSvgAsImage = (svgAsImage: boolean) => {
+  write(KEYS.svgAsImage, String(svgAsImage))
+  useSettings.setState({ svgAsImage })
 }
 
 export const setSafetyLevel = (safetyLevel: SafetyLevel) => {

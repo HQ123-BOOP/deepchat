@@ -9,6 +9,7 @@ import {
   validateFiles,
   type UploadTask,
 } from '../attachments.js'
+import { useSettings } from '../settings.js'
 import type { FileAttachment } from './types.js'
 
 export type DraftAttachment = {
@@ -71,7 +72,10 @@ export const addDraftFiles = (
     return { error, ids: [] }
   }
   const added = files.map((file): DraftAttachment => {
-    const image = isImage(resolveMimeType(file))
+    const mimeType = resolveMimeType(file)
+    // SVG 是否作为图片由设置决定，只影响之后添加的附件；关闭时按普通文件走 OCR
+    const svg = mimeType === 'image/svg+xml' || /\.svg$/i.test(file.name)
+    const image = svg ? useSettings.getState().svgAsImage : isImage(mimeType)
     return {
       id: createId(),
       file,

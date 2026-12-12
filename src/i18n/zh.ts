@@ -120,6 +120,7 @@ export const zh = {
   backupInvalidBranches: '文件中的消息分支已损坏，无法导入',
   backupInvalidFiles: '文件中的附件数据已损坏，无法导入',
   settingsLocalePreference: '语言',
+  settingsSvgAsImage: '将 SVG 渲染为图片',
   settingsSafety: '内容安全审核',
   settingsSafetyHigh: '高',
   settingsSafetyLow: '低',

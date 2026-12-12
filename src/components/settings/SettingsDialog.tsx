@@ -39,6 +39,7 @@ import {
   setLocation,
   setProviderConfig,
   setSafetyLevel,
+  setSvgAsImage,
   setThemePreference,
   setTtsVoice,
   setUpdateInterval,
@@ -55,6 +56,7 @@ import logoUrl from '../../assets/deepchat.svg'
 import licenseText from '../../../LICENSE'
 import { openExternalUrl } from '../../services/externalLink.js'
 import { Button } from '../base/Button.js'
+import { Toggle } from '../base/Toggle.js'
 import { Modal } from '../base/Modal.js'
 import { SearchSelect } from '../base/SearchSelect.js'
 import { Select } from '../base/Select.js'
@@ -139,6 +141,7 @@ const SettingsContent = () => {
             <>
               <ThemeSetting />
               <LocaleSetting />
+              <SvgAsImageSetting />
               <SafetySetting />
               <TtsVoiceSetting />
               <AsrModelSetting />
@@ -397,6 +400,24 @@ const SAFETY_ACK_SECONDS = 5
  * 内容安全审核档位：只有官方 DeepSeek 端点支持 safety_check。
  * 其它提供商保持灰色且不下发该字段，切换低档位前必须确认风险。
  */
+const SvgAsImageSetting = () => {
+  const t = useTranslate()
+  const svgAsImage = useSettings((state) => state.svgAsImage)
+  return (
+    <SettingCell
+      label={t('settingsSvgAsImage')}
+      status={null}
+      action={
+        <Toggle
+          checked={svgAsImage}
+          onChange={setSvgAsImage}
+          label={t('settingsSvgAsImage')}
+        />
+      }
+    />
+  )
+}
+
 const SafetySetting = () => {
   const t = useTranslate()
   const level = useSettings((state) => state.safetyLevel)
