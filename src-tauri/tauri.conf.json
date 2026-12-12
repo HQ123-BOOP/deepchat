@@ -15,7 +15,9 @@
         "title": "DeepChat",
         "width": 1200,
         "height": 820,
-        "resizable": true
+        "resizable": true,
+        "label": "main",
+        "create": false
       }
     ],
     "security": {

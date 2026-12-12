@@ -20,6 +20,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             db::init(app)?;
+            // Tauri 2.12 会先创建配置里的窗口、再执行 setup，前端首屏命令可能早于
+            // 数据库状态注册；主窗口改到这里手动创建，保证 db_* 到达时 state 已就绪。
+            if let Some(config) = app.config().app.windows.iter().find(|window| window.label == "main") {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
