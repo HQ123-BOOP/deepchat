@@ -1,31 +1,36 @@
-.track {
+/* 状态只用 aria-checked 表达，样式不会和辅助技术读到的状态分叉 */
+.switch {
+  box-sizing: border-box;
   position: relative;
-  flex-shrink: 0;
-  width: 40px;
-  height: 24px;
-  padding: 0;
-  border: none;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
   border-radius: 999px;
-  background-color: var(--dsw-alias-interactive-bg-hover);
+  background: var(--dsw-alias-border-l3);
   cursor: pointer;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  transition: background-color 120ms ease;
 }
 
-.checked {
-  background-color: var(--dsw-alias-button-primary-fill);
+.switch[aria-checked='true'] {
+  background: var(--dsw-alias-brand-primary);
 }
 
-.knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background-color: var(--dsw-alias-bg-base);
-  transition: transform var(--ds-transition-duration) var(--ds-ease-in-out);
+.switch:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
 }
 
-.checked .knob {
+.thumb {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-primary-foreground);
+  transition: transform 120ms ease;
+}
+
+.switch[aria-checked='true'] .thumb {
   transform: translateX(16px);
 }

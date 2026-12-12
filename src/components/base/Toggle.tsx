@@ -1,7 +1,6 @@
-import clsx from 'clsx'
 import styles from './Toggle.module.css'
 
-/** 简单的开/关开关，用于设置项 */
+/** 简单的开/关开关，用于设置项；视觉状态由 aria-checked 驱动 */
 export const Toggle = ({
   checked,
   onChange,
@@ -16,9 +15,9 @@ export const Toggle = ({
     role="switch"
     aria-checked={checked}
     aria-label={label}
-    className={clsx(styles.track, checked && styles.checked)}
+    className={styles.switch}
     onClick={() => onChange(!checked)}
   >
-    <span className={styles.knob} />
+    <span className={styles.thumb} />
   </button>
 )
