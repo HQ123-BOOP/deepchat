@@ -1,3 +1,4 @@
+import { TOOL_SCHEMAS } from '../tools/registry.js'
 import { estimateTokens } from './providerContext.js'
 import type { Message } from './types.js'
 
@@ -29,4 +30,27 @@ export const formatTokens = (value: number): string => {
     return `${(value / 1_000).toFixed(1)}K`
   }
   return String(value)
+}
+
+/**
+ * 提示词各段估算：消息按可见路径累计，工具定义按声明的 schema 计，余量算给系统提示词。
+ * 返回的 messages 已按 prompt 缩放，保证三段之和不超过 prompt。
+ */
+export const estimatePromptParts = (
+  path: Message[],
+  index: number,
+  prompt: number
+): { system: number; tools: number; messages: number } => {
+  const messages = path
+    .slice(0, index)
+    .reduce((sum, message) => sum + estimateMessageTokens(message), 0)
+  const tools = Math.ceil(JSON.stringify(TOOL_SCHEMAS).length / 4)
+  let system = Math.max(0, prompt - messages - tools)
+  let messageTokens = messages
+  if (messageTokens + tools >= prompt) {
+    const scale = prompt / (messageTokens + tools || 1)
+    messageTokens = Math.floor(messageTokens * scale)
+    system = 0
+  }
+  return { system, tools: Math.max(0, prompt - messageTokens - system), messages: messageTokens }
 }

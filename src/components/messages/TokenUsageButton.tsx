@@ -8,9 +8,8 @@ import { IconTokenUsageOutline16 } from '../base/icons.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
 import { getVisibleMessages } from '../../services/chat/branches.js'
-import { estimateMessageTokens, formatTokens } from '../../services/chat/tokenEstimate.js'
+import { estimatePromptParts, formatTokens } from '../../services/chat/tokenEstimate.js'
 import { resolveModelLimits } from '../../services/providers/piAi.js'
-import { TOOL_SCHEMAS } from '../../services/tools/registry.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
 import styles from './TokenUsageButton.module.css'
 
@@ -27,12 +26,30 @@ export const TokenUsageButton = ({
 }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
-  const session = useChatStore((state) => state.sessionCache[sessionId])
   const provider = useSettings((state) => state.provider)
   const [open, setOpen] = useState(false)
+  // 升级前的消息没有流结束时的估算；第一次打开时补算一次，之后不再订阅会话
+  const [fallback, setFallback] = useState<{ system: number; tools: number; messages: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const fallbackEstimate = () => {
+    const usage = message.usage
+    const session = useChatStore.getState().sessionCache[sessionId]
+    if (!usage || !session) {
+      return null
+    }
+    const path = getVisibleMessages(session)
+    const index = path.findIndex((item) => item.id === message.id)
+    if (index < 0) {
+      return null
+    }
+    const prompt = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+    return estimatePromptParts(path, index, prompt)
+  }
   const change = (next: boolean) => {
+    if (next && !message.tokenEstimate && !fallback) {
+      setFallback(fallbackEstimate())
+    }
     setOpen(next)
     onOpenChange?.(next)
   }
@@ -91,24 +108,21 @@ export const TokenUsageButton = ({
     ).window
     const used = prompt + output
     const percent = window > 0 ? Math.min(100, Math.round((used / window) * 100)) : 0
-    // 提示词里各段的估算：消息按可见路径计，工具定义按声明的 schema 计，余量算给系统提示词
-    const path = session ? getVisibleMessages(session) : []
-    const index = path.findIndex((item) => item.id === message.id)
-    const messages =
-      index < 0
-        ? 0
-        : path.slice(0, index).reduce((sum, item) => sum + estimateMessageTokens(item), 0)
-    const tools = Math.ceil(JSON.stringify(TOOL_SCHEMAS).length / 4)
-    let system = Math.max(0, prompt - messages - tools)
-    let messageTokens = messages
-    if (messageTokens + tools >= prompt) {
-      const scale = prompt / (messageTokens + tools || 1)
-      messageTokens = Math.floor(messageTokens * scale)
-      system = 0
+    const estimate = message.tokenEstimate ?? fallback ?? { system: 0, tools: 0, messages: 0 }
+    return {
+      input,
+      cacheRead,
+      output,
+      total,
+      hit,
+      window,
+      used,
+      percent,
+      system: estimate.system,
+      tools: estimate.tools,
+      messages: estimate.messages,
     }
-    const toolTokens = Math.max(0, prompt - messageTokens - system)
-    return { input, cacheRead, output, total, hit, window, used, percent, system, tools: toolTokens, messages: messageTokens }
-  }, [message.usage, message.model, message.id, provider, session])
+  }, [message.usage, message.model, message.tokenEstimate, fallback, provider])
 
   if (!card) {
     return null

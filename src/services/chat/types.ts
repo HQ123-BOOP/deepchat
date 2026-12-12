@@ -192,6 +192,15 @@ export type AssistantMessage = MessageBranch & {
   stopDetails?: StopDetails
   /** 最近一次请求的用量，续写后更新 */
   usage?: MessageUsage
+  /**
+   * 本轮请求的提示词各段估算，流结束时算一次（之后不再有新 token）。
+   * Token 卡片直接读取，避免在流式过程中反复重算整条可见路径。
+   */
+  tokenEstimate?: {
+    system: number
+    tools: number
+    messages: number
+  }
   error?: {
     /** upload：发送前补传附件失败，请求没有发出 */
     kind: ApiErrorKind | 'upload'

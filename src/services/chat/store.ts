@@ -16,6 +16,7 @@ import { createSystemPrompt, displayModelName, formatNow } from './systemPrompt.
 import { useUploads } from '../attachments.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
+import { estimatePromptParts } from './tokenEstimate.js'
 import * as db from './db.js'
 import {
   clearAllDrafts,
@@ -1134,6 +1135,26 @@ const prepareAttachments = async (
  * 请求并消费流：统一由 pi-ai 发出，工具调用在本地 ReAct 循环里执行。
  * 流式增量按动画帧刷新内存，完成、失败或停止后落盘。
  */
+/**
+ * 流结束、不再产生新 token 时算一次提示词各段估算，挂在回复上供 Token 卡片直接读取。
+ * 之前的实现是每张卡片在流式过程中重算整条可见路径，长会话会退化成每帧 O(N²)。
+ */
+const attachTokenEstimate = (sessionId: string, replyId: string) => {
+  const session = getSession(sessionId)
+  const reply = session?.messages.find((message) => message.id === replyId)
+  if (!session || !reply || reply.role !== 'assistant' || !reply.usage) {
+    return
+  }
+  const path = getVisibleMessages(session)
+  const index = path.findIndex((message) => message.id === replyId)
+  if (index < 0) {
+    return
+  }
+  const usage = reply.usage
+  const prompt = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+  updateReply(sessionId, { ...reply, tokenEstimate: estimatePromptParts(path, index, prompt) })
+}
+
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
@@ -1292,6 +1313,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     streamFlushes.delete(sessionId)
     cancelAnimationFrame(frame)
     updateReply(sessionId, reply)
+    attachTokenEstimate(sessionId, reply.id)
     set((state) => ({
       streaming: Object.fromEntries(
         Object.entries(state.streaming).filter(([id]) => id !== sessionId)
