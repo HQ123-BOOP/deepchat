@@ -66,7 +66,9 @@ export const AssistantMessage = memo(function AssistantMessage({
     .filter(Boolean)
     .join('\n\n')
   const copyText = liveRefusal && !revealed ? '' : responseText || notice?.text
-  const waiting = streaming && view.steps.length === 0 && !view.answer && !message.thinking
+  // 以「还没有任何思考/工具/正文」判断等待，不能用请求开关 message.thinking：
+  // 开了深度思考时它一开始就是 true，等待状态会被直接吞掉
+  const waiting = streaming && view.steps.length === 0 && !view.answer
   const summaryEntry = `${message.id}-summary`
   const fork = async () => {
     const forked = await forkFromPreviousTurn(sessionId, message.id)
