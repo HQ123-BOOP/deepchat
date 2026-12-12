@@ -188,31 +188,46 @@ const summaryOf = (session: Session) => ({
 })
 
 /**
+ * 正在落库的附件原件：发送消息后图片会立刻读原件，而落库是异步的；
+ * 只读库会短暂拿不到，缩略图就退化成 jpg 文件卡片。落库完成后立即释放。
+ */
+const pendingBlobs = new Map<string, Blob>()
+
+/**
  * 保存会话：分块写入，附件单独走 db_save_files。
  * 附件读取或传输失败不会再让整个会话写不进去；同一会话的写入串行执行。
  */
 export const saveSession = async (session: Session, files: StoredFile[] = []): Promise<void> => {
+  for (const file of files) {
+    pendingBlobs.set(file.id, file.blob)
+  }
   const previous = saveQueues.get(session.id) ?? Promise.resolve()
   const task = previous.catch(() => {}).then(async () => {
-    if (files.length > 0) {
-      await invoke('db_save_files', { files: await Promise.all(files.map(toDbFile)) })
+    try {
+      if (files.length > 0) {
+        await invoke('db_save_files', { files: await Promise.all(files.map(toDbFile)) })
+      }
+      const payload = JSON.stringify(session)
+      await invoke('db_session_write_begin', { id: session.id })
+      for (const chunk of chunksOf(payload)) {
+        await invoke('db_session_write_chunk', { id: session.id, chunk })
+      }
+      await invoke('db_session_write_commit', {
+        save: {
+          sessionId: session.id,
+          title: session.title,
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          data: '',
+          summary: JSON.stringify(summaryOf(session)),
+          files: [],
+        },
+      })
+    } finally {
+      for (const file of files) {
+        pendingBlobs.delete(file.id)
+      }
     }
-    const payload = JSON.stringify(session)
-    await invoke('db_session_write_begin', { id: session.id })
-    for (const chunk of chunksOf(payload)) {
-      await invoke('db_session_write_chunk', { id: session.id, chunk })
-    }
-    await invoke('db_session_write_commit', {
-      save: {
-        sessionId: session.id,
-        title: session.title,
-        createdAt: session.createdAt,
-        updatedAt: session.updatedAt,
-        data: '',
-        summary: JSON.stringify(summaryOf(session)),
-        files: [],
-      },
-    })
   })
   saveQueues.set(session.id, task)
   try {
@@ -239,10 +254,23 @@ export const deleteSession = async (sessionId: string): Promise<void> => {
 }
 
 export const saveFiles = async (files: StoredFile[]): Promise<void> => {
-  await invoke('db_save_files', { files: await Promise.all(files.map(toDbFile)) })
+  for (const file of files) {
+    pendingBlobs.set(file.id, file.blob)
+  }
+  try {
+    await invoke('db_save_files', { files: await Promise.all(files.map(toDbFile)) })
+  } finally {
+    for (const file of files) {
+      pendingBlobs.delete(file.id)
+    }
+  }
 }
 
 export const loadFile = async (id: string): Promise<Blob | undefined> => {
+  const pending = pendingBlobs.get(id)
+  if (pending) {
+    return pending
+  }
   const file = await invoke<{ mime: string; data: string } | null>('db_load_file', { id })
   if (!file) {
     return undefined

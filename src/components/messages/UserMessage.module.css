@@ -46,6 +46,28 @@
   }
 }
 
+/* 移动端附件只占一行：横向滑动查看，桌面端保持换行 */
+@media not all and (min-width: 768px) {
+  .files {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 内容放得下时靠右对齐，放不下时自动退化为从左侧开始可滚动 */
+  .files > :first-child {
+    margin-left: auto;
+  }
+
+  .files::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .bottom {
   display: flex;
   align-items: center;
