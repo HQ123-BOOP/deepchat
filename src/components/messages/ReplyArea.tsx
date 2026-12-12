@@ -1,6 +1,6 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   IconBrowseOutline16,
   IconBrowseWarningOutline16,
@@ -37,6 +37,7 @@ import {
 import { Tooltip } from '../base/Tooltip.js'
 import { FileTextViewer } from '../files/FileTextViewer.js'
 import { Markdown } from '../markdown/Markdown.js'
+import { useSuspendScroll } from './scrollContext.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import styles from './ReplyArea.module.css'
@@ -73,6 +74,8 @@ export const ReplyArea = memo(function ReplyArea({
 }) {
   useTranslate()
   const [open, setOpen] = useState(true)
+  const titleRef = useRef<HTMLDivElement>(null)
+  const suspendScroll = useSuspendScroll()
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
@@ -81,10 +84,36 @@ export const ReplyArea = memo(function ReplyArea({
   // 未记录请求开关时，按是否有思考内容显示标题。
   const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
   const title = thinking ? getAreaTitle(view, streaming, Date.now(), hasResponse) : null
+  /** 折叠时把标题的屏幕位置钉住，等高度动画结束再恢复跟随 */
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    const titleEl = titleRef.current
+    const scroller = titleEl?.closest<HTMLElement>('[data-message-scroll]')
+    if (next || !titleEl || !scroller) {
+      return
+    }
+    suspendScroll(400)
+    const top = titleEl.getBoundingClientRect().top
+    const started = performance.now()
+    let frame = 0
+    const keep = () => {
+      const delta = titleEl.getBoundingClientRect().top - top
+      if (delta !== 0) {
+        scroller.scrollTop += delta
+      }
+      if (performance.now() - started < 360) {
+        frame = requestAnimationFrame(keep)
+      }
+    }
+    frame = requestAnimationFrame(keep)
+    window.setTimeout(() => cancelAnimationFrame(frame), 420)
+  }
+
   return (
     <div className={styles.area}>
       {title ? (
-        <div className={styles.title} onClick={() => setOpen((value) => !value)}>
+        <div ref={titleRef} className={styles.title} onClick={toggle}>
           <span className={clsx(styles.titleText, titleActive && styles.shimmer)}>{title}</span>
           {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
         </div>
