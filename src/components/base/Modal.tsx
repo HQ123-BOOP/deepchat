@@ -43,7 +43,12 @@ export const Modal = ({
     const historyToken = `modal-${Date.now()}-${Math.random()}`
     history.pushState({ ...history.state, [historyToken]: true }, '')
     let popped = false
-    const onPop = () => {
+    const onPop = (event: PopStateEvent) => {
+      // 只关闭被弹出的那一层：状态里还留着自己的 token，说明退掉的是子弹窗
+      const state = event.state as Record<string, unknown> | null
+      if (state?.[historyToken]) {
+        return
+      }
       popped = true
       onCloseRef.current()
     }
