@@ -185,6 +185,22 @@ export const resolveModelLimits = (
   return { window: model.contextWindow, maxOutput: model.maxTokens }
 }
 
+/** Responses 协议把思考签名当 JSON 的 reasoning item 解析；跨协议历史里的普通签名字段要丢掉 */
+const isResponsesApi = (api: string): boolean =>
+  api === 'openai-responses' || api === 'azure-openai-responses'
+
+const responsesReasoningSignature = (signature: string | undefined): string | undefined => {
+  if (!signature) {
+    return undefined
+  }
+  try {
+    const parsed: unknown = JSON.parse(signature)
+    return parsed !== null && typeof parsed === 'object' ? signature : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** ProviderMessage[] → pi-ai Context；system 独立成 systemPrompt，工具参数直接是 JSON Schema */
 const toContext = (request: ProviderRequest, config: PiAiConfig): Context => {
   const api = config.api as Api
@@ -216,14 +232,17 @@ const toContext = (request: ProviderRequest, config: PiAiConfig): Context => {
       case 'assistant': {
         const content: AssistantMessage['content'] = []
         if (message.reasoning) {
+          // 签名决定 pi-ai 是否把这段思考写回 reasoning_content 等字段；
+          // 没有签名时部分协议会降级成普通文本或直接丢弃。
+          // Responses 协议会把签名当 JSON 的 reasoning item 解析，跨协议历史里的
+          // reasoning_content 等普通字符串签名必须丢弃，否则 JSON.parse 会直接报错。
+          const signature = isResponsesApi(api)
+            ? responsesReasoningSignature(message.reasoningSignature)
+            : message.reasoningSignature
           content.push({
             type: 'thinking',
             thinking: message.reasoning,
-            // 签名决定 pi-ai 是否把这段思考写回 reasoning_content 等字段；
-            // 没有签名时部分协议会降级成普通文本或直接丢弃
-            ...(message.reasoningSignature
-              ? { thinkingSignature: message.reasoningSignature }
-              : {}),
+            ...(signature ? { thinkingSignature: signature } : {}),
           })
         }
         if (message.content) {
