@@ -66,18 +66,30 @@ export const ReplyArea = memo(function ReplyArea({
   view,
   streaming,
   hasResponse,
+  waiting,
 }: {
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
   hasResponse: boolean
+  /** 请求已发出但还没有任何思考或正文 */
+  waiting: boolean
 }) {
-  useTranslate()
+  const t = useTranslate()
   const [open, setOpen] = useState(true)
   const titleRef = useRef<HTMLDivElement>(null)
   const suspendScroll = useSuspendScroll()
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
+  if (waiting) {
+    return (
+      <div className={styles.area}>
+        <div className={clsx(styles.title, styles.waitingTitle)}>
+          <span className={clsx(styles.titleText, styles.shimmer)}>{t('messageWaiting')}</span>
+        </div>
+      </div>
+    )
+  }
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
     return null
   }

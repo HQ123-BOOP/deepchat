@@ -117,6 +117,7 @@ export const en = {
   deepSearchSearching: 'Searching the web',
   groupTitleToolOpen: 'Browsing the web',
   messageThinking: 'Thinking',
+  messageWaiting: 'Waiting for response',
   backupInvalidJson: 'The file is not valid JSON.',
   backupUnrecognized: 'File not recognized. Please choose a DeepSeek chat history ZIP.',
   backupNewerVersion: 'This file uses a newer version. Please update the app before importing.',

@@ -76,7 +76,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   }
   const replyContent = (
     <>
-      <ReplyArea message={message} view={view} streaming={streaming} hasResponse={!!responseText} />
+      <ReplyArea
+        message={message}
+        view={view}
+        streaming={streaming}
+        hasResponse={!!responseText}
+        waiting={waiting}
+      />
       {answer ? (
         <Markdown
           className="ds-assistant-message-main-content"
@@ -114,13 +120,6 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : (
         replyContent
       )}
-      {waiting ? (
-        <div className={styles.waiting}>
-          {[0, 1, 2].map((index) => (
-            <span key={index} className={styles.waitingDot} />
-          ))}
-        </div>
-      ) : null}
       {notice?.presentation === 'response' ? (
         <Markdown
           className="ds-assistant-message-main-content"

@@ -112,6 +112,7 @@ export const zh = {
   deepSearchSearching: '正在搜索',
   groupTitleToolOpen: '正在浏览网页',
   messageThinking: '正在思考',
+  messageWaiting: '等待响应',
   backupInvalidJson: '文件不是有效的 JSON',
   backupUnrecognized: '无法识别该文件，请选择 DeepSeek 导出的历史对话 ZIP 文件',
   backupNewerVersion: '文件版本过新，请升级后再导入',
