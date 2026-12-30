@@ -31,11 +31,10 @@ import kotlin.concurrent.thread
 
 class MainActivity : TauriActivity() {
   private var webViewRef: WebView? = null
+  @Volatile
+  private var asrLoaded = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // 离线 ASR：把 CrispASR 及其依赖（libggml*/libomp/libc++_shared）加载进进程，
-    // Rust 侧随后用 dlopen 按名字取符号。
-    System.loadLibrary("crispasr")
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
@@ -63,6 +62,9 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(MediaBridge(), "AndroidMedia")
     // 工作区文件下载：WebView 不支持 blob 下载，直接写入系统「下载」目录
     webView.addJavascriptInterface(FileBridge(), "AndroidFile")
+    // 离线 ASR 原生库按需加载：首次使用语音识别时才把 CrispASR 及其依赖
+    // （libggml*/libomp/libc++_shared）加载进进程，避免拖慢启动。
+    webView.addJavascriptInterface(AsrBridge(), "AndroidAsr")
   }
 
   private fun mediaPermission(): String =
@@ -229,6 +231,25 @@ class MainActivity : TauriActivity() {
           isAppearanceLightStatusBars = !dark
           isAppearanceLightNavigationBars = !dark
         }
+      }
+    }
+  }
+
+  inner class AsrBridge {
+    @JavascriptInterface
+    fun load(): Boolean {
+      if (!isAppPage()) {
+        return false
+      }
+      if (asrLoaded) {
+        return true
+      }
+      return try {
+        System.loadLibrary("crispasr")
+        asrLoaded = true
+        true
+      } catch (_: Throwable) {
+        false
       }
     }
   }

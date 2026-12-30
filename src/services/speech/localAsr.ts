@@ -29,6 +29,18 @@ const invoke = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return (await internals.invoke(cmd, args)) as T
 }
 
+type AndroidAsrBridge = {
+  load: () => boolean
+}
+
+/** Android 上首次使用语音识别时才加载 CrispASR 原生库，避免启动时同步加载拖慢首帧 */
+const ensureNativeLibrary = () => {
+  const bridge = (window as unknown as { AndroidAsr?: AndroidAsrBridge }).AndroidAsr
+  if (bridge && !bridge.load()) {
+    throw new Error('无法加载本地语音识别库')
+  }
+}
+
 const clearIdleTimer = () => {
   if (idleTimer !== undefined) {
     clearTimeout(idleTimer)
@@ -83,6 +95,7 @@ const ensureOpen = async (): Promise<void> => {
   if (opened) {
     return
   }
+  ensureNativeLibrary()
   const modelPath = await invoke<string>('asr_model_path')
   await invoke('asr_open', { modelPath, threads: 4 })
   opened = true

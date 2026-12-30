@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 use tauri::{Manager, State};
 
 pub struct Db {
@@ -19,6 +19,9 @@ pub struct Db {
     path: PathBuf,
     /// 打开失败的库文件：不为 None 时 conn 指向内存中的临时空库，等待用户重建。
     corrupt: Mutex<Option<String>>,
+    /// 启动后的完整性扫描是否结束；db_health 要等它结束后再返回结论。
+    health_done: Mutex<bool>,
+    health_cv: Condvar,
 }
 
 const SCHEMA: &str = "
@@ -107,23 +110,59 @@ fn memory_connection() -> Result<Connection, String> {
     Ok(conn)
 }
 
+/// 用独立连接做全库完整性检查：不占用主连接锁，也不挡住会话列表加载。
+fn check_integrity(path: &Path) -> bool {
+    let Ok(conn) = Connection::open(path) else {
+        return false;
+    };
+    let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+    is_healthy(&conn)
+}
+
 pub fn init(app: &tauri::App) -> Result<(), String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let path = dir.join("chat.sqlite3");
-    let (conn, corrupt) = match open_connection(&path) {
-        Ok(conn) if is_healthy(&conn) => (conn, None),
-        Ok(conn) => {
-            drop(conn);
-            (memory_connection()?, Some(path.display().to_string()))
-        }
-        Err(_) => (memory_connection()?, Some(path.display().to_string())),
+    let (conn, corrupt, needs_check) = match open_connection(&path) {
+        Ok(conn) => (conn, None, true),
+        Err(_) => (memory_connection()?, Some(path.display().to_string()), false),
     };
     app.manage(Db {
         conn: Mutex::new(conn),
         writes: Mutex::new(HashMap::new()),
-        path,
+        path: path.clone(),
         corrupt: Mutex::new(corrupt),
+        health_done: Mutex::new(!needs_check),
+        health_cv: Condvar::new(),
     });
+
+    // PRAGMA quick_check 会扫描整个库，附件 BLOB 可能让它耗时很久。
+    // 放到后台线程执行，窗口和界面不必等它完成。
+    if needs_check {
+        let handle = app.handle().clone();
+        let check_path = path;
+        std::thread::spawn(move || {
+            let healthy = check_integrity(&check_path);
+            if !healthy {
+                let db = handle.state::<Db>();
+                if let Ok(new_conn) = memory_connection() {
+                    if let Ok(mut conn) = db.conn.lock() {
+                        *conn = new_conn;
+                    }
+                    if let Ok(mut writes) = db.writes.lock() {
+                        writes.clear();
+                    }
+                }
+                if let Ok(mut corrupt) = db.corrupt.lock() {
+                    *corrupt = Some(check_path.display().to_string());
+                }
+            }
+            let db = handle.state::<Db>();
+            if let Ok(mut done) = db.health_done.lock() {
+                *done = true;
+            }
+            db.health_cv.notify_all();
+        });
+    }
     Ok(())
 }
 
@@ -134,8 +173,14 @@ pub struct DbHealth {
 }
 
 /// 前端启动时查询数据库状态，损坏则弹出恢复对话框。
-#[tauri::command]
+/// 异步命令在工作线程等待后台扫描完成，不阻塞主线程和首屏渲染。
+#[tauri::command(async)]
 pub fn db_health(db: State<'_, Db>) -> Result<DbHealth, String> {
+    let mut done = db.health_done.lock().map_err(|e| e.to_string())?;
+    while !*done {
+        done = db.health_cv.wait(done).map_err(|e| e.to_string())?;
+    }
+    drop(done);
     let corrupt = db.corrupt.lock().map_err(|e| e.to_string())?;
     Ok(DbHealth {
         corrupt: corrupt.is_some(),
@@ -144,7 +189,7 @@ pub fn db_health(db: State<'_, Db>) -> Result<DbHealth, String> {
 }
 
 /// 重试打开损坏的库；成功则换回磁盘上的真实连接。
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_retry(db: State<'_, Db>) -> Result<bool, String> {
     let mut corrupt = db.corrupt.lock().map_err(|e| e.to_string())?;
     if corrupt.is_none() {

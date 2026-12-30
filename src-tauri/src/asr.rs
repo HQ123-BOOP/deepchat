@@ -1,7 +1,8 @@
 //! 通过 CrispASR 的原生库（libcrispasr.so，Android 打包在 jniLibs 里）做离线语音识别。
 //!
-//! 走 dlopen + C ABI：Android 侧由 MainActivity 先 `System.loadLibrary("crispasr")`，
-//! 依赖的 libggml*/libomp/libc++_shared 会被一并加载，这里按名字再次 dlopen 即可拿到句柄。
+//! 走 dlopen + C ABI：Android 侧在首次使用语音识别时通过 `AndroidAsr` 桥
+//! `System.loadLibrary("crispasr")`，依赖的 libggml*/libomp/libc++_shared 会被
+//! 一并加载，这里按名字再次 dlopen 即可拿到句柄。
 
 use std::ffi::{c_char, c_float, c_int, c_void, CStr, CString};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
