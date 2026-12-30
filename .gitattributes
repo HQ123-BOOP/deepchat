@@ -1,0 +1,27 @@
+# Normalize all text files to LF in the repository and working tree.
+* text=auto eol=lf
+
+# Windows batch scripts need CRLF to be parsed reliably.
+*.bat text eol=crlf
+
+# Binary assets — never diff, merge or convert these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.jar binary
+*.keystore binary
+*.apk binary
+*.aab binary
+*.so binary
+*.dylib binary
+*.dll binary
+*.exe binary
+*.onnx binary
