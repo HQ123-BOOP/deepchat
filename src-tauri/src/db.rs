@@ -154,7 +154,7 @@ pub fn init(app: &tauri::App) -> Result<(), String> {
                 }
                 if let Ok(mut corrupt) = db.corrupt.lock() {
                     *corrupt = Some(check_path.display().to_string());
-                }
+                };
             }
             let db = handle.state::<Db>();
             if let Ok(mut done) = db.health_done.lock() {
